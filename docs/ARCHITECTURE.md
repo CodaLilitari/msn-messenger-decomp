@@ -48,14 +48,15 @@ Parsing all `525` TypeDescriptors and `849` VTables in `msnmsgr.exe` reveals six
 
 ## 3. Phased Decompilation Roadmap
 
-- **Phase 1 (Foundations & MSNP8 Engine — IN PROGRESS):**
-  - `msmsgs.exe` / `dgstub` (100% decompiled & building).
-  - MSNP8 FourCC command parser/serializer + Switchboard MIME framing + Escargot server configuration (`src/net/`, host-tested).
-  - Reconstructed COM headers (`include/msn_com.h`) and modernized Win32 `msnmsgr.exe` application shell (`src/client/`).
-- **Phase 2 (Live Escargot Login & Text Messaging):**
-  - Complete `CNetConnection` / `CMNSNet` / `CSWBNet` WinSock2 TCP state machine + modern TLS Passport Tweener auth (`CPassportLogin`).
-  - `CBLObject`, `CBuddy`, `CGroup` contact list sync (`SYN`/`LST`/`NLN`/`FLN`/`CHG`) and live `CMSBLWindow` + `CIMesg` Win32 UI.
-- **Phase 3 (File Transfer, Localization & Classic Polish):**
-  - `CFTNet` / `CFTConnection` (`MSNFTP`), `CEmoticons`, `CPopupMsg` toasts, `COptions*` dialogs, and clean resource loader compatible with `msgslang.dll`.
-- **Phase 4 (COM Automation & NetMeeting Bridge):**
-  - `msgsc.dll` (`69` RTTI classes), `IMessenger*` / `IMSNMessenger*` automation, and `CSBControlT120` bridge into `netmeeting-decomp`.
+- **Phase 1 (Foundations & MSNP8 Engine — COMPLETE):**
+  - `msmsgs.exe` / `dgstub` (100% instruction-verified & building).
+  - MSNP8 FourCC command parser/serializer + Switchboard MIME framing + Escargot registry override (`src/net/`).
+  - Reconstructed COM headers (`include/msn_com.h`, `include/msn_guids.h`), `msgslang.dll` numeric IDs (`include/msn_res_ids.h`), and Win32 `msnmsgr.exe` shell (`src/client/`).
+- **Phase 2 (Live Escargot Login, Messaging & File Transfer — CORE COMPLETE):**
+  - Cross-platform TCP `CMNSNet` / `CSWBNet` sessions (`src/net/mns_session.cpp`), RFC 1321 MD5 + binary-decoded `CHL`/`QRY` solver (`PROD0038W!61ZTF9` / `VT6PX?UQTM4WM%YR`), `CPassportLogin` parser + modern WinHTTP TLS 1.2/1.3 Tweener client (`src/net/win32_passport_http.cpp`), `CBLObject` (`src/core/bl_object.cpp`), `CEmoticons` (`src/core/emoticons.cpp`), `MSNFTP` (`src/net/msnftp.cpp`), and portable `msn5_cli`.
+  - Verified end-to-end by live 3-server localhost TCP MSNP8 + 5KB multi-chunk `MSNFTP` integration tests.
+  - Next: wire `CSignOnDlg` + live background socket thread directly into `CMSBLWindow` & `CIMesg`.
+- **Phase 3 (Localization & Classic Polish):**
+  - `CPopupMsg` toast notifications, `COptions*` preference dialogs, `CAddWizard*`, and clean resource loader compatible with `msgslang.dll`.
+- **Phase 4 (COM Automation & NetMeeting Bridge — STARTED):**
+  - `msgsc.dll` (`2/2` exact ordinal+name export parity + all 9 CLSIDs); next: full `IMessenger*` / `IMSNMessenger*` dispatch objects and `CSBControlT120` bridge into `netmeeting-decomp`.

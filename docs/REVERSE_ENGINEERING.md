@@ -1,0 +1,52 @@
+# MSN Messenger 5.0 Reverse Engineering Receipts (`5.0.0540`)
+
+Every protocol constant, class hierarchy, CLSID, and decompiled routine in this repository is verified directly against unmodified `MsnMessenger5.0.0540.msi` (SHA-256 `5857d1008788b88b44a524c086564960d293afb8de18c9bbbe811e7a97016b3d`). CodeView RSDS PDBs (`msnmsgr.pdb/5C5B1664B412471EA0BED362FC7823962`, `msgsc.pdb/F3CB3923885C4D4D8EF83E913BA26A871`, `msmsgs.pdb/029B39495679487288F72AFEE89F9E5A1`) were probed against `msdl.microsoft.com` and confirmed unavailable (HTTP 404).
+
+## Tooling
+- `tools/verify_reference.py` — Validates `msn-5.0.0540.zip` SHA-1/SHA-256 and extracted MSI streams.
+- `tools/rtti_dump.py <pe_path> --out <json>` — Extracts MSVC x86 `TypeDescriptor`, `CompleteObjectLocator`, `ClassHierarchyDescriptor`, and `VTable` method arrays.
+- `tools/check_export_parity.py` — Automated PE export table diff against retail `msgsc.dll` (`2/2` exact ordinal+name parity).
+
+---
+
+## Verified Binary Receipts
+
+### 1. `msmsgs.exe` (`dgstub`, Base `0x00400000`)
+- Embedded PDB path: `e:\messenger\clientv5.0\client\dgstub\obj\i386\msmsgs.pdb`.
+- CRT entry `0x00401FEC` calls `main` at `0x00401F60..0x00401FA2` (67 bytes of user code): zeroes `STARTUPINFOA` (`0x44` bytes) and `PROCESS_INFORMATION` (`0x10` bytes), sets `si.cb = 0x44`, calls `CreateProcessA("msnmsgr.exe", NULL, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)`, and returns `ok ? 0 : 1` (`neg eax; sbb eax, eax; inc eax`).
+
+### 2. `msnmsgr.exe` (`5.0.0540`, Base `0x00400000`, `.text` `1,336,656` B)
+- Embedded PDB path: `E:\Messenger\bld0540\opt\msnmsgr.pdb`.
+- **MSVC RTTI:** `525` TypeDescriptors, `849` VTables, `368` unique polymorphic classes (full listing in [RTTI_CATALOG.md](RTTI_CATALOG.md)).
+- **Key `CMNSNet` / `CSWBNet` Structure & Methods:**
+  - `CMNSNet` primary VTable: `0x004A0AD4` (18 methods); `CSWBNet` primary VTable: `0x004A09DC` (18 methods). Both inherit `CMNSConnection -> CVirtualConn -> CNetConnection -> RefCount` + `CMsgrWndBase`.
+  - `this + 0x6C88`: `m_dwProtocolVer` (`cmp dword ptr [ecx + 0x6c88], 8` in `OnCHL` @ `0x0052315F` -> `MSNP8`).
+  - `this + 0x6CFC`: `m_dwTrID` (incrementing MSNP transaction ID, verified in `SendQRY` @ `0x00485676` and `SendCHL` @ `0x00523114`).
+  - `vtable[16]` (`+0x40`): `CMNSConnection::SendCommand(DWORD dwFourCC, DWORD cbData, const char *pszData)`.
+  - `CMNSNet::SendQRY` (`0x004855D0..0x004856CF`): validates ProductID (`1..64` bytes, no `\r`/`\n`) and digest (`<= 256` bytes), formats `"%u %s %d\r\n%s"` (`0x004856D4`), calls `SendCommand(0x20595251 /* 'QRY ' */, ...)`.
+- **MD5 & `CHL` Secret Decoder:**
+  - `MD5Init` (`0x004079B9`): standard RFC 1321 IV (`0x67452301`, `0xEFCDAB89`, ...).
+  - `MD5HexDigest` (`0x00450E9C`): calls `MD5Init` (`0x4079B9`), `MD5Update` (`0x457102`), `MD5Final` (`0x450F44`), formats 32 lowercase hex digits using table at `0x00450F34`.
+  - `CHL` challenge builder (`0x004FC5CD`): calls `0x0046505A(buf, 1)` for ProductID and `0x0046505A(buf, 0)` for ProductKey, concatenates `challenge + productKey` (`"%s%s"` @ `0x0040DF60`), and calls `MD5HexDigest`.
+  - XOR decoder (`0x0046505A` / `0x00465091`): XORs 17-byte buffers with `0xB7`:
+    - `0x00465080 ^ 0xB7` -> `"PROD0038W!61ZTF9\0"`
+    - `0x004079A8 ^ 0xB7` -> `"VT6PX?UQTM4WM%YR\0"`
+- **`CEmoticons` & `MSNFTP` GUID (`0x0040D3F0`):**
+  - UTF-16LE `"{5D3E02AB-6190-11d3-BBBB-00C04F795683}"` immediately precedes the UTF-16LE emoticon shortcut table (`(?)`, `(})`, `({)`, `(^)`, ..., `:-)`, `:)`) reconstructed in `src/core/emoticons.cpp`.
+- **Embedded COM TypeLibs (`TYPELIB` resources `#1..#3`):**
+  - `#1` (`11,740` B): `MessengerPriv` (`IMessengerPrivate`, `IMsgrSessionManager`, `IMsgrSession`, `LOCK_STATUS`, `SESSION_STATE`).
+  - `#2` (`24,124` B): `MessengerAPI` (`IMessenger`/`2`/`3`, `IMessengerContact(s)`, `IMessengerGroup(s)`, `IMessengerConversationWnd`, `MISTATUS`, `MOPT_*`).
+  - `#3` (`2,736` B): `MsgrHost` (`IMsgrHost`, `IMsgrPassportClient`, `IMsgrWebScriptManager`).
+
+### 3. `msgsc.dll` (`5.0.0540`, Base `0x69000000`, `.text` `157,242` B)
+- Embedded PDB path: `e:\messenger\clientv5.0\client\msmsgsc\msnmsgr\obj\i386\msgsc.pdb`.
+- **Exports:** `@1 DllCanUnloadNow` (`0x6901239E`), `@2 DllGetClassObject` (`0x69012482`).
+- **MSVC RTTI:** `69` TypeDescriptors, `110` VTables (`CMSNBLInstance`, `CMSNMessengerAppInstance`, `CMessengerHotmailImplC`, `CContactsPickerImplC`, `CCLClassFactory`, etc.).
+- **CLSID Dispatch Tables (`0x690122E8`):**
+  - Special ATL @ `0x69001570`: `{0A8E9E0A-10F6-4BB4-A076-D89D1C446CFF}`
+  - Primary (6 entries @ `0x69001540`): `{F4C30BB5-...}`, `{F81CD990-...}`, `{323C0F99-...}`, `{F5F545A6-...}`, `{111C85E9-...}`, `{4F07F79F-...}`
+  - Secondary (2 entries @ `0x69001530`): `CLSID_Messenger` (`{B69003B3-C55E-4B48-836C-BC5946FC3B28}`) and `CLSID_MessengerApp` (`{AB1D8565-40E9-4616-984D-98465687E82C}`).
+
+### 4. `msgslang.dll` (`5.0.0540`, Base `0x69200000`)
+- Embedded PDB path: `e:\messenger\clientv5.0\client\msgslang\obj\i386\msgslang.pdb`.
+- Resource-only DLL (`174` bytes `.text`) containing `1,238` strings, `38` dialogs, `16` menus, `8` PNGs, `4` BMPs. Numeric dialog/menu IDs are cataloged in `include/msn_res_ids.h`.
