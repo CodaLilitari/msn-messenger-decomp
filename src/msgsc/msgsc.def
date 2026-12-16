@@ -1,0 +1,4 @@
+LIBRARY msgsc
+EXPORTS
+    DllCanUnloadNow     @1
+    DllGetClassObject   @2

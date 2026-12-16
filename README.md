@@ -15,13 +15,15 @@ We audited both `4.7.2009` (`msmsgs.exe`, Windows Messenger XP branch) and `5.0.
 - Primary reference archive: `MSN Messenger 5.0.0540 (English - United States).zip` (`MsnMessenger5.0.0540.msi`, SHA-1 `bbaa288512d0c3129f3c2714669b7c68fa19fd45`, SHA-256 `5857d1008788b88b44a524c086564960d293afb8de18c9bbbe811e7a97016b3d`).
 
 ## Repository Layout
-- `include/` — Reconstructed MSNP8 wire structures (`msnp8.h`) and COM automation interfaces/enums (`msn_com.h`) extracted from `msnmsgr.exe` TypeLibs 1–3.
-- `src/dgstub/` — **100% decompiled `msmsgs.exe`** (`e:\messenger\clientv5.0\client\dgstub\`, instruction-verified against `0x00401F60..0x00401FA2`).
-- `src/net/` — Binary-grounded MSNP8 Notification Server (`CMNSNet`) & Switchboard (`CSWBNet`) FourCC command codec, parser, MIME framing, and Escargot endpoint configuration.
-- `src/client/` — Modernized Win32 `msnmsgr.exe` shell (`CMessengerModule` / `CMSBLWindow` foundation) compiling cleanly on MinGW-w64 & MSVC.
-- `tests/` — Host C++ unit tests verifying MSNP8 framing, FourCC verbs, MIME payloads, and Escargot endpoint overrides.
+- `include/` — Reconstructed MSNP8 wire structures (`msnp8.h`), COM interfaces/enums (`msn_com.h`), `msgsc.dll` CLSIDs (`msn_guids.h`), and `msgslang.dll` numeric resource IDs (`msn_res_ids.h`).
+- `src/dgstub/` — 100% instruction-verified `msmsgs.exe` (`e:\messenger\clientv5.0\client\dgstub\`).
+- `src/msgsc/` — Decompiled `msgsc.dll` COM Automation wrapper DLL (`2/2` exact ordinal+name export parity + all 9 CLSIDs).
+- `src/net/` — FourCC MSNP8 codec, RFC 1321 MD5 + binary-decoded `CHL`/`QRY` solver (`PROD0038W!61ZTF9` / `VT6PX?UQTM4WM%YR`), `CPassportLogin` Tweener parser + modern WinHTTP TLS 1.2/1.3 client, `MSNFTP` (`CFTNet`) invite/chunk codec, and cross-platform TCP `CMNSNet`/`CSWBNet` sessions.
+- `src/core/` — `CBLObject` (`CBuddy`/`CGroup` FL/AL/BL/RL model) and `CEmoticons` (57 binary-verified classic shortcuts).
+- `src/client/` & `src/cli/` — Modernized Win32 `msnmsgr.exe` (`CMSBLWindow` + `CIMesg` UI) and portable `msn5_cli` terminal client.
+- `tests/` — Host unit tests + live multi-server localhost TCP MSNP8 (Dispatch + Notification + Switchboard) and 5KB multi-chunk `MSNFTP` integration tests.
 - `docs/` — [ARCHITECTURE.md](docs/ARCHITECTURE.md), [DECOMP_STATUS.md](docs/DECOMP_STATUS.md), and [RTTI_CATALOG.md](docs/RTTI_CATALOG.md).
-- `tools/` — Reproducible MSVC RTTI/VTable extractor (`rtti_dump.py`) and reference hash verifier (`verify_reference.py`).
+- `tools/` — MSVC RTTI/VTable extractor (`rtti_dump.py`), reference verifier (`verify_reference.py`), and PE export parity audit (`check_export_parity.py`).
 
 ## Building
 

@@ -7,8 +7,13 @@ namespace msn::msnp8 {
 
 namespace {
 
-bool is_payload_command(uint32_t fourcc) {
-    return fourcc == cmd::kMSG || fourcc == cmd::kNOT || fourcc == cmd::kQRY;
+bool has_payload(uint32_t fourcc, size_t paramCount) {
+    if (fourcc == cmd::kMSG) return paramCount >= 3;
+    if (fourcc == cmd::kNOT) return paramCount >= 1;
+    // Client->Server QRY has 3 params (<trid> <productId> <len>) + payload;
+    // Server->Client QRY ack has 1 param (<trid>) and NO payload.
+    if (fourcc == cmd::kQRY) return paramCount >= 3;
+    return false;
 }
 
 uint32_t verb_to_fourcc(const std::string &verb) {
@@ -70,7 +75,7 @@ size_t parse_command(const std::string &stream, MsnpCommand &out) {
     }
 
     size_t consumed = eol + 2;
-    if (is_payload_command(cmdObj.fourcc) && !cmdObj.params.empty()) {
+    if (has_payload(cmdObj.fourcc, cmdObj.params.size())) {
         // Last token is the payload length in bytes
         const std::string &lenStr = cmdObj.params.back();
         char *end = nullptr;
