@@ -24,6 +24,6 @@ Automated parity checker: `tools/check_export_parity.py` (**2/2 exact ordinal+na
 | Contact & Group Model | `CBLObject`, `CBuddy`, `CBuddyList`, `CGroup`, `CGroups` | **Implemented & Tested** (`FL/AL/BL/RL`, `SYN`, `LSG`, `LST`, `ILN`, `NLN`, `FLN`) |
 | Emoticon Scanner | `CEmoticons` (`0x0040D3F0`) | **57 Classic Shortcuts Verified & Tested** |
 | File Transfer (`MSNFTP`) | `CFTNet`, `CFTConnection` | **Invite MIME + Live 5KB Multi-Chunk TCP Loopback Test Passing** |
-| Main Buddy List & IM UI | `CMessengerModule`, `CMSBLWindow`, `CIMesg` | **Interactive Win32 UI Building** (menus, status, buddy list, conversation window) |
+| Main Buddy List, IM, Sign-In & Toast UI | `CMessengerModule`, `CMSBLWindow`, `CIMesg`, `CSignOnDlg`, `CPopupMsg` | **Interactive Win32 UI Building & Verified Live** (gradient header, buddy list, task pane, Switchboard IM, Escargot sign-in dialog, toast, `--demo`/`--signon`) |
 | COM Automation (TypeLibs 1–3) | `CMSNMessengerInst`, `CWinMessengerInst`, `CCLClassFactory` | Enums (`include/msn_com.h`) + all 9 CLSIDs (`include/msn_guids.h`) |
 | T.120 / NetMeeting Bridge | `CSBControlT120`, `CTLEWhiteboard`, `CTLEAppSharing` | Cross-repo integration planned with `netmeeting-decomp` |

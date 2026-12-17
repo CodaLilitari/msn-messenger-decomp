@@ -12,13 +12,23 @@ We audited both `4.7.2009` (`msmsgs.exe`, Windows Messenger XP branch) and `5.0.
 - **Pre-DirectUI / pre-Flash sweet spot:** `5.0.0540` is the final pure Win32/ATL classic MSN Messenger before MSN 6.x introduced DirectUI/Flash/MSNSLP bloat, while speaking **MSNP8** — natively supported by Escargot.
 
 ## Highlights
-- **3 Win32 x86 binaries + portable CLI building cleanly:**
+- **3 standalone Win32 x86 binaries + portable CLI building cleanly** (statically linked MinGW runtime + MSVC/CMake):
   - `msmsgs.exe` (`dgstub`) — **100% instruction-verified** (`0x00401F60..0x00401FA2`).
   - `msgsc.dll` — **2/2 exact ordinal + name PE export parity** (`@1 DllCanUnloadNow`, `@2 DllGetClassObject`) + all 9 binary-verified COM CLSIDs (including `CLSID_Messenger`).
-  - `msnmsgr.exe` — Modernized Win32 `CMSBLWindow` + `CIMesg` UI with native `HKCU\Software\Microsoft\MSNMessenger\Server` override and modern **WinHTTP TLS 1.2/1.3** Passport 1.4 Tweener authentication (eliminating 2002 IE6/SSLv3 breakage).
+  - `msnmsgr.exe` — Interactive Win32 UI (`CMSBLWindow` gradient header + status pip + `"I want to..."` task pane, `CIMesg` conversation window with `CEmoticons`, `CSignOnDlg` Escargot server dialog, and `CPopupMsg` sign-in toast) with native `HKCU\Software\Microsoft\MSNMessenger\Server` override, `--demo` / `--signon` modes, and modern **WinHTTP TLS 1.2/1.3** Passport 1.4 Tweener authentication (eliminating 2002 IE6/SSLv3 breakage).
   - `msn5_cli` — Portable Linux/macOS/Windows MSNP8 CLI client.
 - **Binary-decoded MSNP8 `CHL`/`QRY` engine:** Decoded `msnmsgr.exe`'s XOR-`0xB7` secret tables at `0x00465080` and `0x004079A8` (`PROD0038W!61ZTF9` / `VT6PX?UQTM4WM%YR`) and verified the FourCC dispatch (`'QRY ' == 0x20595251`) and RFC 1321 MD5 digest routine.
 - **Real end-to-end localhost TCP integration tests:** Exercises a live 3-server MSNP8 flow (Dispatch `XFR NS` -> Notification Server -> Passport TWN -> `SYN`/`LSG`/`LST`/`ILN` -> `CHG NLN` -> `CHL`/`QRY` -> `XFR SB` -> Switchboard `USR`/`CAL`/`JOI`/`MSG`/`ACK` -> reply) PLUS a live 5,000-byte multi-chunk `MSNFTP` binary file transfer (`VER MSNFTP` -> `USR` -> `FIL` -> `TFR` -> 3-byte chunks -> `BYE 16777989`).
+
+## Screenshots
+
+Live captures of our clean-room rebuilt Win32 `msnmsgr.exe` running under Wine 10 + Xvfb (see [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) for reproduction commands):
+
+| Buddy List, Live MSNP8 Conversation & Sign-In Toast (`--demo`) | Sign-In Dialog (`--signon`, Escargot MSNP8) |
+|---|---|
+| ![MSN Messenger 5.0 Buddy List and Conversation](docs/screenshots/msn5-buddylist-im.png) | ![MSN Messenger 5.0 Sign-In Dialog](docs/screenshots/msn5-signon.png) |
+
+![MSN Messenger 5.0 Clean-Room Architecture](docs/screenshots/architecture-graph.png)
 
 ## Clean-Room & Legal Policy
 - **Zero original Microsoft binaries, installers, WAV sounds, GIFs/PNGs, or copyrighted localization strings are committed to this repository.**
@@ -35,6 +45,7 @@ We audited both `4.7.2009` (`msmsgs.exe`, Windows Messenger XP branch) and `5.0.
 | [docs/PROTOCOLS.md](docs/PROTOCOLS.md) | Complete MSNP8 wire specification, FourCC verbs, `CHL`/`QRY` MD5 auth, Passport 1.4 Tweener, `CBLObject` bitmasks, Switchboard MIME, and `MSNFTP` |
 | [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md) | Reproducible binary receipts (VAs, XOR-`0xB7` key decoding, `CMNSNet` struct offsets, `msgsc.dll` 9-CLSID table, `CEmoticons` table) |
 | [docs/RTTI_CATALOG.md](docs/RTTI_CATALOG.md) | Auto-generated catalog of polymorphic C++ classes, primary VTable VAs, method counts, and base hierarchies from `msnmsgr.exe` & `msgsc.dll` |
+| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) | Live Wine 10 + Xvfb Win32 captures (`CMSBLWindow`, `CIMesg`, `CSignOnDlg`, `CPopupMsg`) and capture commands |
 | [docs/DECOMP_STATUS.md](docs/DECOMP_STATUS.md) | Module & subsystem progress ledger |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Clean-room rules, RTTI/RE workflow, Escargot testing, and CI guidelines |
 
@@ -89,7 +100,7 @@ msn-messenger-decomp/
 │   ├── msgsc/                   # Decompiled msgsc.dll (2/2 exports + all 9 CLSIDs)
 │   ├── net/                     # MSNP8 parser, MD5/CHL, Passport TWN + WinHTTP, MSNFTP, TCP sessions
 │   ├── core/                    # CBLObject (CBuddy/CGroup) + CEmoticons (57 classic shortcuts)
-│   ├── client/                  # Modernized Win32 msnmsgr.exe (CMSBLWindow + CIMesg UI)
+│   ├── client/                  # Modernized Win32 msnmsgr.exe (CMSBLWindow, CIMesg, CSignOnDlg, CPopupMsg)
 │   └── cli/                     # Portable msn5_cli terminal client
 ├── tests/                       # Unit + live 3-server MSNP8 & 5KB MSNFTP loopback TCP tests
 └── tools/                       # MSVC RTTI extractor, hash verifier, export parity checker

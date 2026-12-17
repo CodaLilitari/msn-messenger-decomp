@@ -17,6 +17,8 @@ Measured directly from unmodified `MsnMessenger5.0.0540.msi` (SHA-256 `5857d1008
 
 ## 2. Subsystem Architecture (Recovered from MSVC RTTI)
 
+![MSN Messenger 5.0 Clean-Room Architecture](screenshots/architecture-graph.png)
+
 Parsing all `525` TypeDescriptors and `849` VTables in `msnmsgr.exe` reveals six cleanly separated C++ subsystems:
 
 ### A. Networking & MSNP8 Protocol (`CMNSNet` / `CSWBNet` / `CFTNet`)
@@ -56,7 +58,8 @@ Parsing all `525` TypeDescriptors and `849` VTables in `msnmsgr.exe` reveals six
   - Cross-platform TCP `CMNSNet` / `CSWBNet` sessions (`src/net/mns_session.cpp`), RFC 1321 MD5 + binary-decoded `CHL`/`QRY` solver (`PROD0038W!61ZTF9` / `VT6PX?UQTM4WM%YR`), `CPassportLogin` parser + modern WinHTTP TLS 1.2/1.3 Tweener client (`src/net/win32_passport_http.cpp`), `CBLObject` (`src/core/bl_object.cpp`), `CEmoticons` (`src/core/emoticons.cpp`), `MSNFTP` (`src/net/msnftp.cpp`), and portable `msn5_cli`.
   - Verified end-to-end by live 3-server localhost TCP MSNP8 + 5KB multi-chunk `MSNFTP` integration tests.
   - Next: wire `CSignOnDlg` + live background socket thread directly into `CMSBLWindow` & `CIMesg`.
-- **Phase 3 (Localization & Classic Polish):**
-  - `CPopupMsg` toast notifications, `COptions*` preference dialogs, `CAddWizard*`, and clean resource loader compatible with `msgslang.dll`.
+- **Phase 3 (Localization & Classic Polish — IN PROGRESS):**
+  - Classic `CMSBLWindow` gradient header + status pip + `CMailLineItem` + `"I want to..."` task pane, `CIMesg` conversation window, `CSignOnDlg` modal dialog, and `CPopupMsg` lower-right sign-in toast built and verified live under Wine 10.
+  - Next: `COptions*` preference dialogs, `CAddWizard*`, live background socket loop bound directly to `CSignOnDlg`, and clean resource loader compatible with `msgslang.dll`.
 - **Phase 4 (COM Automation & NetMeeting Bridge — STARTED):**
   - `msgsc.dll` (`2/2` exact ordinal+name export parity + all 9 CLSIDs); next: full `IMessenger*` / `IMSNMessenger*` dispatch objects and `CSBControlT120` bridge into `netmeeting-decomp`.

@@ -1,0 +1,89 @@
+digraph Msn5Architecture {
+    graph [
+        rankdir=TB,
+        bgcolor="#F7FAFD",
+        fontname="DejaVu Sans",
+        fontsize=11,
+        pad=0.35,
+        nodesep=0.42,
+        ranksep=0.52,
+        splines=ortho,
+        label="Microsoft MSN Messenger 5.0 (5.0.0540) — Clean-Room Decompilation & Escargot Modernization\n3 Standalone Win32 Binaries (msnmsgr.exe, msmsgs.exe, msgsc.dll 2/2 Exports) | 525 RTTI Types / 849 VTables",
+        labelloc=t,
+        fontsize=13,
+        fontcolor="#0F2C59"
+    ];
+
+    node [
+        shape=box,
+        style="rounded,filled",
+        fontname="DejaVu Sans",
+        fontsize=9.5,
+        margin="0.14,0.08",
+        penwidth=1.3
+    ];
+
+    edge [
+        color="#4A6B8A",
+        penwidth=1.2,
+        arrowsize=0.75,
+        fontname="DejaVu Sans",
+        fontsize=8.5,
+        fontcolor="#334E68"
+    ];
+
+    subgraph cluster_ui {
+        label="Win32 UI & ATL Subsystem (msnmsgr.exe)";
+        style="rounded,filled";
+        fillcolor="#EBF3FC";
+        color="#4B7BB6";
+        fontcolor="#103766";
+
+        cmsbl [label="CMSBLWindow\nBuddy List, Status Pip\nCMailLineItem + CMainTaskList", fillcolor="#D0E4FA", color="#2B6CB0"];
+        cimesg [label="CIMesg\nConversation Window\nCEmoticons (57 shortcuts)", fillcolor="#D0E4FA", color="#2B6CB0"];
+        csignon [label="CSignOnDlg\nPassport / Escargot Config\nRegistry Server Override", fillcolor="#FFFFFF", color="#4B7BB6"];
+        cpopup [label="CPopupMsg\nLower-Right Sign-In\n& New Mail Toast", fillcolor="#FFFFFF", color="#4B7BB6"];
+    }
+
+    subgraph cluster_core {
+        label="Core State, COM Automation & Shell Bridges";
+        style="rounded,filled";
+        fillcolor="#F2F0FC";
+        color="#6B5BB6";
+        fontcolor="#342670";
+
+        cbl [label="CBLObject / CBLUser\nFL / AL / BL / RL Lists\nSYN / LSG / LST / ILN State", fillcolor="#E6E1FA", color="#553C9A"];
+        com [label="CMessengerModule\nIMessenger / IMessenger2/3\nMISTATUS <-> MSNP8 Codes", fillcolor="#E6E1FA", color="#553C9A"];
+        msgsc [label="msgsc.dll (2/2)\nDllCanUnloadNow\nDllGetClassObject (9 CLSIDs)", fillcolor="#DDF4E8", color="#2F855A"];
+        msmsgs [label="msmsgs.exe\nLegacy Shim Launcher\n-> msnmsgr.exe", fillcolor="#FFFFFF", color="#553C9A"];
+    }
+
+    subgraph cluster_net {
+        label="MSNP8 Protocol Engine & Modernized Auth / Transfer Stack";
+        style="rounded,filled";
+        fillcolor="#FFF7E6";
+        color="#C07B1A";
+        fontcolor="#744210";
+
+        parser [label="MSNP8 Parser & Codec\nFourCC Command Framing\nPayload Length Rules (MSG/QRY)", fillcolor="#FEEBC8", color="#B7791F"];
+        mns [label="CMNSNet (NS / DS)\nVER -> CVR -> USR TWN\nCHL -> QRY MD5 (PROD0038W!61ZTF9)", fillcolor="#FEEBC8", color="#B7791F"];
+        swb [label="CSWBNet (Switchboard)\nXFR SB -> USR / CAL / JOI\nMIME text/plain + Typing MSG", fillcolor="#FEEBC8", color="#B7791F"];
+        tweener [label="WinHTTP Tweener Auth\nModern TLS 1.2 / 1.3\nEscargot (m1.escargot.chat:1863)", fillcolor="#FED7D7", color="#C53030"];
+    }
+
+    msmsgs -> cmsbl [style=dashed];
+    cmsbl -> cimesg;
+    cmsbl -> csignon;
+    cmsbl -> cpopup;
+    cmsbl -> cbl;
+    cmsbl -> com;
+    com -> msgsc [style=dashed];
+
+    cimesg -> swb;
+    csignon -> mns;
+    cbl -> mns;
+    mns -> parser;
+    swb -> parser;
+    mns -> tweener;
+    mns -> swb;
+}

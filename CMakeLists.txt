@@ -28,11 +28,18 @@ if(WIN32)
 endif()
 
 if(WIN32)
+    set(MSN_WIN32_LINK_FLAGS "")
+    if(MINGW)
+        # Produce 100% standalone Win32 binaries (zero external libgcc/libstdc++/winpthread DLLs)
+        set(MSN_WIN32_LINK_FLAGS "-static-libgcc" "-static-libstdc++" "-Wl,-Bstatic" "-lwinpthread" "-Wl,-Bdynamic")
+    endif()
+
     # 100% decompiled dgstub (msmsgs.exe -> CreateProcessA("msnmsgr.exe", ...))
     add_executable(msmsgs WIN32
         src/dgstub/msmsgs.cpp
         src/dgstub/msmsgs.rc
     )
+    target_link_options(msmsgs PRIVATE ${MSN_WIN32_LINK_FLAGS})
 
     # Decompiled msgsc.dll (COM Automation wrapper DLL, 2/2 exact export parity)
     add_library(msgsc SHARED
@@ -44,7 +51,7 @@ if(WIN32)
     target_include_directories(msgsc PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(msgsc PRIVATE ole32 uuid)
     if(MINGW)
-        target_link_options(msgsc PRIVATE "-Wl,--enable-stdcall-fixup")
+        target_link_options(msgsc PRIVATE "-Wl,--enable-stdcall-fixup" ${MSN_WIN32_LINK_FLAGS})
     endif()
 
     # Modernized MSN Messenger 5.0 client (msnmsgr.exe)
@@ -54,6 +61,7 @@ if(WIN32)
     )
     target_include_directories(msnmsgr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(msnmsgr PRIVATE msn_msnp8 ws2_32 winhttp comctl32 advapi32 user32 gdi32 shell32 ole32)
+    target_link_options(msnmsgr PRIVATE ${MSN_WIN32_LINK_FLAGS})
 else()
     enable_testing()
     find_package(Threads REQUIRED)
