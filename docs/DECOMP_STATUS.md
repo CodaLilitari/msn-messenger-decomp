@@ -1,29 +1,36 @@
-# MSN Messenger 5.0 Decompilation Status Ledger
+# MSN Messenger & Windows Live Messenger Decompilation Status Ledger (`5.0` – `2012`)
 
-Baseline: `MsnMessenger5.0.0540.msi` (`5.0.0540`, SHA-256 `5857d1008788b88b44a524c086564960d293afb8de18c9bbbe811e7a97016b3d`).
-Automated parity checker: `tools/check_export_parity.py` (**2/2 exact ordinal+name exports on `msgsc.dll`**).
+Baselines: **6/6 unmodified Archive.org installers verified** (`5.0.0540`, `6.2.0205`, `7.5.0324`, `8.5.1302`, `14.0.8117`, `16.4.3528-core`) via `tools/verify_reference.py`.
+Automated parity checker: `tools/check_export_parity.py` (**28/28 exact ordinal+name exports across 5 rebuilt DLLs**; **11 standalone Win32 x86 binaries** built cleanly).
 
-## Modules
+## Built Binaries & DLLs
 
-| Module | `.text` Bytes | RTTI / Exports | Status | Notes |
-|---|---:|---|---|---|
-| `msmsgs.exe` (`dgstub`) | 23,580 (67B user) | 0 | **Decompiled & Building** | 100% instruction-verified (`0x00401F60..0x00401FA2`) |
-| `msgsc.dll` | 157,242 | 69 RTTI / 2 exp | **Decompiled & Building** | 2/2 exact ordinal+name export parity (`@1 DllCanUnloadNow`, `@2 DllGetClassObject`) + all 9 CLSIDs |
-| `msgslang.dll` | 174 | 16 menus, 38 dlgs | **IDs Cataloged** | Numeric resource IDs extracted in `include/msn_res_ids.h` |
-| `msnmsgr.exe` | 1,336,656 | 368 RTTI (849 vtables) | **Phase 1+2 Core Building & Tested** | MSNP8 TCP client, MD5/CHL (`PROD0038W!61ZTF9`), WinHTTP TLS Passport TWN, `CBLObject`, `CEmoticons`, `MSNFTP`, Win32 UI |
-| `msn5_cli` (host tool) | — | — | **Building** | Portable Linux/macOS/Windows MSNP8 CLI for Escargot / LAN servers |
-| `rtcdll.dll` / `rtcrtp.dll` | 826,428 | 2 RTTI | Inventoried | Optional modern replacement (WebRTC / SIP) in Phase 4 |
+| Target Binary | Era / Dialect | Exports | Status | Notes |
+|---|---|---:|---|---|
+| `msmsgs.exe` (`dgstub`) | `5.0` / `6.2` | 0 | **Decompiled & Building** | 100% instruction-verified (`0x00401F60..0x00401FA2`) |
+| `msgsc.dll` | `5.0` / `6.2` / `7.5` | 2/2 | **Decompiled & Building** | Exact ordinal+name parity (`@1 DllCanUnloadNow`, `@2 DllGetClassObject`) + all 9 CLSIDs |
+| `psmsong.dll` | `7.5` (`MSNP12`) | 4/4 | **Decompiled & Building** | Exact parity (`@1..@4`); WMP "What I'm Listening To" (`UUX <CurrentMedia>`) |
+| `msgrapp.dll` | `7.5` (`MSNP12`) | 4/4 | **Decompiled & Building** | Exact parity (`@1..@4`); Activities & Games COM host |
+| `transp.dll` | `14.0` (`MSNP18`) | 8/8 | **Decompiled & Building** | Exact parity (`@1..@8`); WLM 2009 transport & ObjectStore factory |
+| `presim.dll` | `16.4` (`MSNP21`) | 10/10 | **Decompiled & Building** | Exact parity (`@1..@10`); WLM 2012 `MSNP17..MSNP21` identity & platform factories |
+| `msnmsgr.exe` | `5.0.0540` (`MSNP8`) | 0 | **Interactive Win32 UI + Live Demo** | `CMSBLWindow`, `CIMesg`, `CSignOnDlg`, `CPopupMsg`, WinHTTP TLS 1.2/1.3, live MSNP8 loopback |
+| `msn62.exe` | `6.2.0205` (`MSNP10`) | 0 | **Interactive Win32 UI + Live Demo** | DirectUI-inspired glossy theme, Display Picture tiles, `<msnobj>`, live MSNSLP/1.0 P2P transfer |
+| `msn75.exe` | `7.5.0324` (`MSNP12`) | 0 | **Interactive Win32 UI + Live Demo** | Personal Message + Now Playing (`UUX`), `Nudge!`, Winks/Voice bar, 64-bit `CHL` (`0x007B221A`) |
+| `wlm85.exe` | `8.5.1302` (`MSNP15`) | 0 | **Interactive Win32 UI + Live Demo** | Aero Aqua header, Contact Filter, SOAP RPS/SSO + `ABFindAll` + `OIM` + Shared Folders |
+| `wlm2009.exe` | `14.0.8117` (`MSNP18`) | 0 | **Interactive Win32 UI + Live Demo** | Scene header (`<msnobj Type="12">`), square status frames, MPOP `{GUID}`, Circles, What's New |
+| `msn5_cli` (host) | `MSNP8` | — | **Building** | Portable Linux/macOS/Windows terminal client for Escargot / LAN servers |
 
-## `msnmsgr.exe` Subsystem Breakdown
+## Protocol & Subsystem Breakdown (`MSNP8` – `MSNP21`)
 
-| Subsystem | Key RTTI Classes | Status |
+| Subsystem | Eras | Status |
 |---|---|---|
-| MSNP8 Protocol Core | `CMNSConnection`, `CMNSNet`, `CSWBNet` | **Live TCP Engine + 3-Server Loopback Test Passing** |
-| MD5 & `CHL`/`QRY` Auth | `0x004079B9` / `0x004FC5CD` / `0x0046505A` | **100% Decoded & Verified** (`PROD0038W!61ZTF9` / `VT6PX?UQTM4WM%YR`, `^ 0xB7`) |
-| Passport 1.4 Tweener | `CPassportLogin`, `CHttp` | **Nexus + Auth Header + Modern WinHTTP TLS 1.2/1.3 Transport** |
-| Contact & Group Model | `CBLObject`, `CBuddy`, `CBuddyList`, `CGroup`, `CGroups` | **Implemented & Tested** (`FL/AL/BL/RL`, `SYN`, `LSG`, `LST`, `ILN`, `NLN`, `FLN`) |
-| Emoticon Scanner | `CEmoticons` (`0x0040D3F0`) | **57 Classic Shortcuts Verified & Tested** |
-| File Transfer (`MSNFTP`) | `CFTNet`, `CFTConnection` | **Invite MIME + Live 5KB Multi-Chunk TCP Loopback Test Passing** |
-| Main Buddy List, IM, Sign-In & Toast UI | `CMessengerModule`, `CMSBLWindow`, `CIMesg`, `CSignOnDlg`, `CPopupMsg` | **Interactive Win32 UI Building & Verified Live** (gradient header, buddy list, task pane, Switchboard IM, Escargot sign-in dialog, toast, `--demo`/`--signon`) |
-| COM Automation (TypeLibs 1–3) | `CMSNMessengerInst`, `CWinMessengerInst`, `CCLClassFactory` | Enums (`include/msn_com.h`) + all 9 CLSIDs (`include/msn_guids.h`) |
-| T.120 / NetMeeting Bridge | `CSBControlT120`, `CTLEWhiteboard`, `CTLEAppSharing` | Cross-repo integration planned with `netmeeting-decomp` |
+| MSNP8–MSNP21 FourCC Parser & Framing | `5.0`–`2012` | **Implemented & Tested** (`MSG`, `QRY`, `NOT`, `UUX`, `UBX`, `UBN`, `UUN`, `ADL`, `RML`, `FQY`, `SDG`, `NFY`) |
+| `CHL`/`QRY` Challenge Engine (MD5 + 64-bit Hash) | `5.0`–`2012` | **100% Decoded & Instruction-Verified** (`PROD0038`..`PROD0120`, `^ 0xB7` & plaintext, `0x007B221A`) |
+| Passport 1.4 Tweener & WinHTTP TLS 1.2/1.3 | `5.0`–`7.5` | **Implemented & Tested** (`CPassportLogin`, `win32_passport_http.cpp`) |
+| `<msnobj>` SHA-1/Base64 + MSNSLP/1.0 & MSNP2P v1 | `6.2`–`2009` | **Implemented & Live 4-Chunk TCP Test Passing** (`48`-byte header + 4-byte footer + reassembler) |
+| `UUX`/`UBX` PSM, `CurrentMedia`, Nudges & Winks | `7.5`–`2012` | **Implemented & Tested** (`ID: 1` Nudge, `ID: 2` Wink, `psmsong.dll` music string) |
+| SOAP Passport 3.0 RPS/SSO, `ABFindAll` & `OIM` | `8.5`–`2012` | **Implemented & Tested** (`RequestMultipleSecurityTokens`, `ABFindAll`, `Store2`, `<MD>`) |
+| MPOP `{MachineGUID}` & `PrivateEndpointData` | `2009`–`2012` | **Implemented & Live MSNP18 TCP Test Passing** |
+| Contact Model (`CBLObject`) & `CEmoticons` (57) | `5.0`–`2009` | **Implemented & Tested** |
+| Classic File Transfer (`MSNFTP`) | `5.0`–`6.2` | **Implemented & Live 5KB Multi-Chunk TCP Test Passing** |
+| Reference Binary Archival & RTTI Cataloging | `5.0`–`2012` | **6/6 Archives Verified** (`529 -> 1,215 -> 2,841 -> 4,795` RTTI types cataloged) |

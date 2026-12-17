@@ -1,64 +1,64 @@
-# MSN Messenger 5.0 Decompilation & Modernization
+# MSN Messenger & Windows Live Messenger Decompilation & Modernization (`5.0` – `2012`)
 
 [![CI](https://github.com/CodaLilitari/msn-messenger-decomp/actions/workflows/ci.yml/badge.svg)](https://github.com/CodaLilitari/msn-messenger-decomp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Binary-verified hybrid reverse engineering, decompilation, and modernized C/C++ restoration of **MSN Messenger 5.0** (`5.0.0540`), built to connect cleanly to open-source MSNP8 revival networks such as [Escargot](https://escargot.chat/) and self-hosted LAN servers without relying on unpatched 2002 binaries or DLL-injection patchers.
+Binary-verified clean-room reverse engineering, decompilation, and modernized C/C++ restoration of the entire **Microsoft MSN Messenger (`5.0` – `7.5`) and Windows Live Messenger (`8.5` – `2012`)** lineage, built for open-source revival networks such as [Escargot](https://escargot.chat/) and self-hosted LAN servers without relying on unpatched legacy binaries or DLL-injection patchers.
 
-## Why MSN Messenger `5.0.0540` as Baseline?
-We audited both `4.7.2009` (`msmsgs.exe`, Windows Messenger XP branch) and `5.0.0540` (`msnmsgr.exe`, standalone MSN Messenger RTM) from the Internet Archive `MsnMessengerClients2` collection:
-- **Full MSVC C++ RTTI intact:** Retail `msnmsgr.exe` (`5.0.0540`) retains **525 TypeDescriptors and 849 VTables across 368 polymorphic classes**, and `msgsc.dll` retains **69 TypeDescriptors / 110 VTables** — exposing the full internal Microsoft class architecture (`CMNSNet`, `CSWBNet`, `CBLObject`, `CMSBLWindow`, `CIMesg`, `CPassportLogin`, `CFTNet`, `CEmoticons`, `CSBControlT120`). By contrast, `4.7.2009` shipped with RTTI stripped.
-- **Original Microsoft build paths & 3 COM TypeLibs:** Embedded CodeView records preserve original source tree paths (`e:\messenger\clientv5.0\client\...`), plus 3 complete COM TypeLibs (`MessengerPriv`, `MessengerAPI`, `MsgrHost`).
-- **Pre-DirectUI / pre-Flash sweet spot:** `5.0.0540` is the final pure Win32/ATL classic MSN Messenger before MSN 6.x introduced DirectUI/Flash/MSNSLP bloat, while speaking **MSNP8** — natively supported by Escargot.
+![MSN & Windows Live Messenger 6-Era Clean-Room Lineage](docs/screenshots/eras-evolution.png)
 
 ## Highlights
-- **3 standalone Win32 x86 binaries + portable CLI building cleanly** (statically linked MinGW runtime + MSVC/CMake):
-  - `msmsgs.exe` (`dgstub`) — **100% instruction-verified** (`0x00401F60..0x00401FA2`).
-  - `msgsc.dll` — **2/2 exact ordinal + name PE export parity** (`@1 DllCanUnloadNow`, `@2 DllGetClassObject`) + all 9 binary-verified COM CLSIDs (including `CLSID_Messenger`).
-  - `msnmsgr.exe` — Interactive Win32 UI (`CMSBLWindow` gradient header + status pip + `"I want to..."` task pane, `CIMesg` conversation window with `CEmoticons`, `CSignOnDlg` Escargot server dialog, and `CPopupMsg` sign-in toast) with native `HKCU\Software\Microsoft\MSNMessenger\Server` override, `--demo` / `--signon` modes, and modern **WinHTTP TLS 1.2/1.3** Passport 1.4 Tweener authentication (eliminating 2002 IE6/SSLv3 breakage).
-  - `msn5_cli` — Portable Linux/macOS/Windows MSNP8 CLI client.
-- **Binary-decoded MSNP8 `CHL`/`QRY` engine:** Decoded `msnmsgr.exe`'s XOR-`0xB7` secret tables at `0x00465080` and `0x004079A8` (`PROD0038W!61ZTF9` / `VT6PX?UQTM4WM%YR`) and verified the FourCC dispatch (`'QRY ' == 0x20595251`) and RFC 1321 MD5 digest routine.
-- **Real end-to-end localhost TCP integration tests:** Exercises a live 3-server MSNP8 flow (Dispatch `XFR NS` -> Notification Server -> Passport TWN -> `SYN`/`LSG`/`LST`/`ILN` -> `CHG NLN` -> `CHL`/`QRY` -> `XFR SB` -> Switchboard `USR`/`CAL`/`JOI`/`MSG`/`ACK` -> reply) PLUS a live 5,000-byte multi-chunk `MSNFTP` binary file transfer (`VER MSNFTP` -> `USR` -> `FIL` -> `TFR` -> 3-byte chunks -> `BYE 16777989`).
+- **6 unmodified retail eras reverse-engineered & hash-verified (`2002` – `2012`):** `5.0.0540` (`MSNP8`), `6.2.0205` (`MSNP10`), `7.5.0324` (`MSNP12`), `8.5.1302` (`MSNP15`), `14.0.8117` / WLM 2009 (`MSNP18`), and `16.4.3528` / WLM 2012 (`MSNP21`).
+- **11 standalone Win32 x86 binaries + portable CLI building cleanly** (statically linked MinGW-w64 runtime + MSVC/CMake):
+  - **6 Win32 Executables:** `msmsgs.exe` (100% instruction-verified `dgstub`), `msnmsgr.exe` (`5.0`), `msn62.exe` (`6.2`), `msn75.exe` (`7.5`), `wlm85.exe` (`8.5`), and `wlm2009.exe` (`2009` / `14.0`).
+  - **5 Rebuilt DLLs with `28/28` exact ordinal + name PE export parity:** `msgsc.dll` (`2/2`), `psmsong.dll` (`4/4`), `msgrapp.dll` (`4/4`), `transp.dll` (`8/8`), and `presim.dll` (`10/10`), audited continuously by `tools/check_export_parity.py`.
+- **Binary-decoded `CHL`/`QRY` engine across all 6 eras:** Decoded every retail `PROD` ID/key pair (`^ 0xB7` from `5.0` through `14.0`, and plaintext in `16.4` `presim.dll`) and instruction-verified `7.5.0324`'s 64-bit modular `CHL` hash at `0x007B221A` (`0x0E79A9C1` / `0x7FFFFFFF`).
+- **Unified `MSNP8` – `MSNP21` wire stack & live TCP tests:**
+  - `test_msnp8`: Live 3-server `MSNP8` Dispatch -> NS -> Switchboard session + 5KB multi-chunk `MSNFTP` transfer.
+  - `test_msnp_eras`: All 6 eras' `CHL`/`QRY` hashes, RFC 3174 SHA-1 + `<msnobj>` `SHA1D`/`SHA1C`, live 4-chunk 4,200B **MSNSLP/1.0 + MSNP2P v1** Display Picture TCP transfer, `UUX`/`UBX` Personal Status Message + `CurrentMedia`, Nudges (`ID: 1`), SOAP Passport 3.0 RPS/SSO, SOAP `ABFindAll` + `OIM`, and live **MSNP18 MPOP** TCP handshake!
 
 ## Screenshots
 
-Live captures of our clean-room rebuilt Win32 `msnmsgr.exe` running under Wine 10 + Xvfb (see [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) for reproduction commands):
+All screenshots are **live captures of our clean-room rebuilt Win32 executables running under Wine 10 + Xvfb** (see [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) for full walkthroughs and reproduction commands):
 
-| Buddy List, Live MSNP8 Conversation & Sign-In Toast (`--demo`) | Sign-In Dialog (`--signon`, Escargot MSNP8) |
+| MSN Messenger 5.0 (`MSNP8`) — `msnmsgr.exe --demo` | MSN Messenger 5.0 Sign-In (`--signon`) |
 |---|---|
-| ![MSN Messenger 5.0 Buddy List and Conversation](docs/screenshots/msn5-buddylist-im.png) | ![MSN Messenger 5.0 Sign-In Dialog](docs/screenshots/msn5-signon.png) |
+| ![MSN 5.0 Buddy List, IM & Toast](docs/screenshots/msn5-buddylist-im.png) | ![MSN 5.0 Sign-In Dialog](docs/screenshots/msn5-signon.png) |
 
-![MSN Messenger 5.0 Clean-Room Architecture](docs/screenshots/architecture-graph.png)
+| MSN Messenger 6.2 (`MSNP10`) — `msn62.exe --demo` | MSN Messenger 7.5 (`MSNP12`) — `msn75.exe --demo` |
+|---|---|
+| ![MSN 6.2 DirectUI & MSNSLP P2P](docs/screenshots/msn62-directui-p2p.png) | ![MSN 7.5 Nudges & UUX Now Playing](docs/screenshots/msn75-nudge-uux.png) |
+
+| Windows Live Messenger 8.5 (`MSNP15`) — `wlm85.exe --demo` | Windows Live Messenger 2009 (`MSNP18`) — `wlm2009.exe --demo` |
+|---|---|
+| ![WLM 8.5 Aero Aqua & OIM](docs/screenshots/wlm85-aero-oim.png) | ![WLM 2009 Scene & MPOP](docs/screenshots/wlm2009-scene-mpop.png) |
 
 ## Clean-Room & Legal Policy
-- **Zero original Microsoft binaries, installers, WAV sounds, GIFs/PNGs, or copyrighted localization strings are committed to this repository.**
-- Reference installers live strictly under `reference/` (gitignored) and are verified locally via `tools/verify_reference.py`.
-- Primary unmodified baseline:
-  - Archive: `MSN Messenger 5.0.0540 (English - United States).zip` (`MsnMessenger5.0.0540.msi`, `2,316,681` bytes)
-  - SHA-1: `bbaa288512d0c3129f3c2714669b7c68fa19fd45`
-  - SHA-256: `5857d1008788b88b44a524c086564960d293afb8de18c9bbbe811e7a97016b3d`
+- **Zero original Microsoft binaries, installers, WAV sounds, GIFs/PNGs, Winks, or copyrighted localization strings are committed to this repository.**
+- Reference installers live strictly under `reference/` (gitignored) and are hash-verified locally via `tools/verify_reference.py` (`6/6` baselines listed in [docs/ERAS_EVOLUTION.md](docs/ERAS_EVOLUTION.md)).
 
 ## Documentation Index
 | Document | Contents |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | PE inventory, original PDB paths, RTTI subsystem architecture, COM TypeLibs 1–3, and phased roadmap |
-| [docs/PROTOCOLS.md](docs/PROTOCOLS.md) | Complete MSNP8 wire specification, FourCC verbs, `CHL`/`QRY` MD5 auth, Passport 1.4 Tweener, `CBLObject` bitmasks, Switchboard MIME, and `MSNFTP` |
-| [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md) | Reproducible binary receipts (VAs, XOR-`0xB7` key decoding, `CMNSNet` struct offsets, `msgsc.dll` 9-CLSID table, `CEmoticons` table) |
-| [docs/RTTI_CATALOG.md](docs/RTTI_CATALOG.md) | Auto-generated catalog of polymorphic C++ classes, primary VTable VAs, method counts, and base hierarchies from `msnmsgr.exe` & `msgsc.dll` |
-| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) | Live Wine 10 + Xvfb Win32 captures (`CMSBLWindow`, `CIMesg`, `CSignOnDlg`, `CPopupMsg`) and capture commands |
-| [docs/DECOMP_STATUS.md](docs/DECOMP_STATUS.md) | Module & subsystem progress ledger |
+| [docs/ERAS_EVOLUTION.md](docs/ERAS_EVOLUTION.md) | Complete 6-era (`5.0`–`2012`) binary archaeology: SHA-256 baselines, RTTI growth (`529 -> 4,795`), `^ 0xB7` `PROD` key table, `FlashBang` Wink verifier, and DLL split history |
+| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) | Live Wine 10 + Xvfb captures for `5.0`, `6.2`, `7.5`, `8.5`, and `2009`, plus exact capture commands |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | PE inventory, original PDB paths, RTTI subsystem architecture, COM TypeLibs, and phased roadmap |
+| [docs/PROTOCOLS.md](docs/PROTOCOLS.md) | Wire specifications for `MSNP8`–`MSNP21`, 64-bit `CHL`, `<msnobj>`, MSNSLP/MSNP2P, `UUX`/Nudges, Passport Tweener & SOAP RPS, `ABFindAll`, `OIM`, `MSNFTP`, and MPOP |
+| [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md) | Reproducible binary receipts (VAs, XOR key decoding, `CMNSNet` offsets, `msgsc`/`psmsong`/`msgrapp`/`transp`/`presim` exports) |
+| [docs/RTTI_CATALOG.md](docs/RTTI_CATALOG.md) | Auto-generated catalog of polymorphic C++ classes, primary VTable VAs, method counts, and hierarchies from `5.0` `msnmsgr.exe` & `msgsc.dll` |
+| [docs/DECOMP_STATUS.md](docs/DECOMP_STATUS.md) | Module, binary, export parity (`28/28`), and subsystem progress ledger |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Clean-room rules, RTTI/RE workflow, Escargot testing, and CI guidelines |
 
 ## Quick Start
 
-### 1. Build & Run Host Unit + Live MSNP8 / MSNFTP TCP Tests (Linux / macOS / Windows)
+### 1. Build & Run Host Unit + Live MSNP8 / MSNP10–21 / MSNSLP P2P / MSNFTP TCP Tests
 ```bash
 cmake -S . -B build-host -GNinja
 cmake --build build-host
 ctest --test-dir build-host --output-on-failure
 ```
 
-### 2. Cross-Compile Win32 x86 Binaries (Linux via MinGW-w64)
+### 2. Cross-Compile All 11 Standalone Win32 x86 Binaries (Linux via MinGW-w64)
 ```bash
 sudo apt-get install -y cmake ninja-build g++-mingw-w64-i686
 cmake -S . -B build-win32 -GNinja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake
@@ -71,43 +71,35 @@ cmake -S . -B build-msvc -A Win32
 cmake --build build-msvc --config Release
 ```
 
-### 4. Escargot / Custom Server Configuration
-`msnmsgr.exe` defaults to `m1.escargot.chat:1863` and respects the classic registry override without binary patching:
-```
-HKCU\Software\Microsoft\MSNMessenger
-  Server (REG_SZ) = "m1.escargot.chat:1863"
-```
-You can also test against an Escargot or LAN MSNP8 server directly from the terminal:
+### 4. Local Reference & PE Export Parity Verification (Optional — Requires Local Archive.org Zips)
 ```bash
-./build-host/msn5_cli m1.escargot.chat:1863 user@escargot.chat 't=...'
-```
-
-### 5. Local Reference & PE Export Parity Verification (Optional — Requires Local MSI)
-Place unmodified `msn-5.0.0540.zip` at `reference/downloads/msn-5.0.0540.zip`, unzip `MsnMessenger5.0.0540.msi`, extract streams with `cabextract -d reference/extracted/msn-5.0.0540 MsnMessenger5.0.0540.msi`, and run:
-```bash
-python3 tools/verify_reference.py
-python3 tools/check_export_parity.py
+python3 tools/verify_reference.py       # Verifies all 6/6 unmodified retail archives
+python3 tools/check_export_parity.py    # Verifies 28/28 exact ordinal+name exports across 5 DLLs
 ```
 
 ## Repository Layout
 ```
 msn-messenger-decomp/
 ├── cmake/mingw-i686.cmake       # MinGW-w64 32-bit Windows cross-compile toolchain
-├── docs/                        # Architecture, MSNP8/MSNFTP specs, RE receipts, RTTI catalog
-├── include/                     # MSNP8 FourCCs, COM TypeLib enums, msgsc CLSIDs, msgslang IDs
+├── docs/                        # Multi-era lineage, protocols, RE receipts, screenshots, diagrams
+├── include/                     # msn_eras.h (5.0–2012 keys/metadata), MSNP FourCCs, COM headers
 ├── src/
 │   ├── dgstub/                  # 100% decompiled msmsgs.exe launcher stub
-│   ├── msgsc/                   # Decompiled msgsc.dll (2/2 exports + all 9 CLSIDs)
-│   ├── net/                     # MSNP8 parser, MD5/CHL, Passport TWN + WinHTTP, MSNFTP, TCP sessions
+│   ├── msgsc/                   # Rebuilt msgsc.dll (2/2 exports + all 9 CLSIDs)
+│   ├── psmsong/                 # Rebuilt 7.5 psmsong.dll (4/4 exports, Now Playing)
+│   ├── msgrapp/                 # Rebuilt 7.5 msgrapp.dll (4/4 exports, Activities/Games)
+│   ├── transp/                  # Rebuilt 14.0 transp.dll (8/8 exports, WLM 2009 transport)
+│   ├── presim/                  # Rebuilt 16.4 presim.dll (10/10 exports, MSNP17–21 presence/IM)
+│   ├── net/                     # MSNP8–21 parser, MD5 + 64-bit CHL, <msnobj>, MSNSLP P2P, SOAP/RPS/OIM/MPOP, MSNFTP
 │   ├── core/                    # CBLObject (CBuddy/CGroup) + CEmoticons (57 classic shortcuts)
-│   ├── client/                  # Modernized Win32 msnmsgr.exe (CMSBLWindow, CIMesg, CSignOnDlg, CPopupMsg)
+│   ├── client/                  # Interactive Win32 clients: msnmsgr.exe (5.0) + msn62/msn75/wlm85/wlm2009
 │   └── cli/                     # Portable msn5_cli terminal client
-├── tests/                       # Unit + live 3-server MSNP8 & 5KB MSNFTP loopback TCP tests
-└── tools/                       # MSVC RTTI extractor, hash verifier, export parity checker
+├── tests/                       # test_msnp8 + test_msnp_eras (live MSNP8–21, MSNSLP P2P, MSNFTP TCP tests)
+└── tools/                       # MSVC RTTI extractor, 6-era hash verifier, 28/28 export parity checker
 ```
 
 ## Related Sister Project
-- **[CodaLilitari/netmeeting-decomp](https://github.com/CodaLilitari/netmeeting-decomp)** — Decompilation & modernization of Microsoft NetMeeting 3.01 (`4.4.3399.0`), which provides the T.120 Whiteboard and Application Sharing stack bridged by MSN Messenger 5.0's `CSBControlT120`.
+- **[CodaLilitari/netmeeting-decomp](https://github.com/CodaLilitari/netmeeting-decomp)** — Decompilation & modernization of Microsoft NetMeeting 3.01 (`4.4.3399.0`), which provides the T.120 Whiteboard and Application Sharing stack bridged by MSN Messenger's `CSBControlT120`.
 
 ## Provenance
-Initiated by Richard Andrei Pemberton (`Coda Lilitari`) with binary reverse-engineering, RTTI analysis, and verification tooling by `Vespera (Antigravity, Google DeepMind)`.
+Initiated by Richard Andrei Pemberton (`Coda Lilitari`) with binary reverse-engineering, RTTI analysis, multi-era protocol implementation, and verification tooling by `Vespera (Antigravity, Google DeepMind)`.

@@ -13,6 +13,15 @@ bool has_payload(uint32_t fourcc, size_t paramCount) {
     // Client->Server QRY has 3 params (<trid> <productId> <len>) + payload;
     // Server->Client QRY ack has 1 param (<trid>) and NO payload.
     if (fourcc == cmd::kQRY) return paramCount >= 3;
+    // MSNP11–MSNP21 payload commands (last param is numeric byte length)
+    if (fourcc == cmd::kUUX || fourcc == cmd::kUBX || fourcc == cmd::kADL ||
+        fourcc == cmd::kRML || fourcc == cmd::kFQY) {
+        return paramCount >= 2; // Server ack like "ADL 5 OK" has non-numeric last param handled below
+    }
+    if (fourcc == cmd::kUBN || fourcc == cmd::kUUN || fourcc == cmd::kSDG ||
+        fourcc == cmd::kNFY || fourcc == cmd::kPUT || fourcc == cmd::kDEL) {
+        return paramCount >= 2;
+    }
     return false;
 }
 
@@ -76,18 +85,17 @@ size_t parse_command(const std::string &stream, MsnpCommand &out) {
 
     size_t consumed = eol + 2;
     if (has_payload(cmdObj.fourcc, cmdObj.params.size())) {
-        // Last token is the payload length in bytes
+        // Last token is the payload length in bytes (note: server acks like "ADL 5 OK" have non-numeric tail -> no payload)
         const std::string &lenStr = cmdObj.params.back();
         char *end = nullptr;
         unsigned long payLen = std::strtoul(lenStr.c_str(), &end, 10);
-        if (!end || *end != '\0') {
-            return 0;
+        if (end && *end == '\0' && !lenStr.empty()) {
+            if (stream.size() < consumed + payLen) {
+                return 0; // wait for remaining payload bytes
+            }
+            cmdObj.payload = stream.substr(consumed, payLen);
+            consumed += payLen;
         }
-        if (stream.size() < consumed + payLen) {
-            return 0; // wait for remaining payload bytes
-        }
-        cmdObj.payload = stream.substr(consumed, payLen);
-        consumed += payLen;
     }
 
     out = std::move(cmdObj);

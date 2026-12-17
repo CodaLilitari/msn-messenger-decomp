@@ -3,9 +3,9 @@
 Every protocol constant, class hierarchy, CLSID, and decompiled routine in this repository is verified directly against unmodified `MsnMessenger5.0.0540.msi` (SHA-256 `5857d1008788b88b44a524c086564960d293afb8de18c9bbbe811e7a97016b3d`). CodeView RSDS PDBs (`msnmsgr.pdb/5C5B1664B412471EA0BED362FC7823962`, `msgsc.pdb/F3CB3923885C4D4D8EF83E913BA26A871`, `msmsgs.pdb/029B39495679487288F72AFEE89F9E5A1`) were probed against `msdl.microsoft.com` and confirmed unavailable (HTTP 404).
 
 ## Tooling
-- `tools/verify_reference.py` — Validates `msn-5.0.0540.zip` SHA-1/SHA-256 and extracted MSI streams.
+- `tools/verify_reference.py` — Validates all 6 unmodified Archive.org installers (`5.0.0540`, `6.2.0205`, `7.5.0324`, `8.5.1302`, `14.0.8117`, `16.4.3528-core`) SHA-1/SHA-256 and extracted MSI streams.
 - `tools/rtti_dump.py <pe_path> --out <json>` — Extracts MSVC x86 `TypeDescriptor`, `CompleteObjectLocator`, `ClassHierarchyDescriptor`, and `VTable` method arrays.
-- `tools/check_export_parity.py` — Automated PE export table diff against retail `msgsc.dll` (`2/2` exact ordinal+name parity).
+- `tools/check_export_parity.py` — Automated PE export table diff against retail DLLs (**28/28 exact ordinal+name exports across 5 DLLs**: `msgsc.dll`, `psmsong.dll`, `msgrapp.dll`, `transp.dll`, `presim.dll`).
 
 ---
 
@@ -50,3 +50,11 @@ Every protocol constant, class hierarchy, CLSID, and decompiled routine in this 
 ### 4. `msgslang.dll` (`5.0.0540`, Base `0x69200000`)
 - Embedded PDB path: `e:\messenger\clientv5.0\client\msgslang\obj\i386\msgslang.pdb`.
 - Resource-only DLL (`174` bytes `.text`) containing `1,238` strings, `38` dialogs, `16` menus, `8` PNGs, `4` BMPs. Numeric dialog/menu IDs are cataloged in `include/msn_res_ids.h`.
+
+### 5. Later-Era Companion DLLs (`7.5`, `14.0`, `16.4`) — Full Export Parity Receipts
+See [ERAS_EVOLUTION.md](ERAS_EVOLUTION.md) for the complete 6-era `PROD` key table and RTTI lineage.
+- **`7.5` `psmsong.dll`** (Base `0x00400000`, 22 RTTI types, 4 exports): `@1 DllCanUnloadNow` (`0x00404B05`), `@2 DllGetClassObject` (`0x00406769`), `@3 DllRegisterServer` (`0x00406DE2`), `@4 DllUnregisterServer` (`0x00406DFC`).
+- **`7.5` `msgrapp.dll`** (Base `0x00400000`, 26 RTTI types, 4 exports): `@1 DllCanUnloadNow` (`0x00403DBE`), `@2 DllGetClassObject` (`0x00405B34`), `@3 DllRegisterServer` (`0x0040679B`), `@4 DllUnregisterServer` (`0x004067AA`).
+- **`7.5` `sirenacm.dll`** (Base `0x00400000`, 15 exports): `@1 Siren7_DecodeFrame` (`0x0040D5AC`), `@2 Siren7_EncodeFrame` (`0x0040D54A`), `@8 DriverProc` (`0x00405DD6`), plus stdcall aliases `@9..@15`.
+- **`14.0` `transp.dll`** (Base `0x5F300000`, 8 exports): `@1 CreateObjectStoreService` (`0x5F32E785`), `@2 CreateTransportComObject` (`0x5F32BC1A`), `@3 CreateTransportService` (`0x5F32A9F1`), `@4 InitTransportExeLogging` (`0x5F32AA41`), `@5..@8` COM exports; embeds `^ 0xB7` `PROD0119GSJUC$18` at `0x5F31A4F8`.
+- **`16.4` `presim.dll`** (Base `0x10000000`, 10 exports, speaks `MSNP17..MSNP21`): `@1 CreateIdentity` (`0x1002906F`), `@2 GetAutoSigninIdentity` (`0x100730DC`), `@3 InitializeIdentity` (`0x10029C03`), `@4 UninitializeIdentity` (`0x10024707`), `@5 CreatePlatformService` (`0x100835C7`), `@6 CreatePlatformUserServices` (`0x1003CA83`), `@7..@10` COM exports; embeds plaintext `PROD0120PW!CCV9@` / `C1BX{V4W}Q3*10SM` at `0x10032EC0` and 64-bit `CHL` hash at `0x10032440`.

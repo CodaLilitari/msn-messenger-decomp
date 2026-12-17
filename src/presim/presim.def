@@ -1,0 +1,12 @@
+LIBRARY presim.dll
+EXPORTS
+    CreateIdentity             @1
+    GetAutoSigninIdentity      @2
+    InitializeIdentity         @3
+    UninitializeIdentity       @4
+    CreatePlatformService      @5
+    CreatePlatformUserServices @6
+    DllCanUnloadNow            @7
+    DllGetClassObject          @8
+    DllRegisterServer          @9
+    DllUnregisterServer        @10

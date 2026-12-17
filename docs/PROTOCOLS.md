@@ -135,3 +135,30 @@ Verified directly from `msnmsgr.exe` `5.0.0540` (`0x004FC5CD`, `0x0046505A`, `0x
    - Byte 1: `len & 0xFF` (little-endian low byte)
    - Byte 2: `(len >> 8) & 0xFF` (little-endian high byte, max classic payload `2045` bytes per 2048-byte frame)
    - Followed immediately by `len` raw file bytes.
+
+---
+
+## 7. Later-Era Extensions (`MSNP10` – `MSNP21`, Implemented & Tested in `tests/test_msnp_eras.cpp`)
+
+### A. MSNP11–MSNP21 64-Bit `CHL`/`QRY` Hash (`src/net/msnp_chl.cpp`)
+Verified instruction-for-instruction from retail `7.5.0324` `msnmsgr.exe` (`0x007B221A` + caller `0x0073BB14`), identical in `8.5` (`0x004DFC3F`), `14.0` `presim.dll` (`0x5F14A03F`), and `16.4` `presim.dll` (`0x10032440`):
+1. Compute raw 16-byte `MD5(challenge + productKey)`, interpret as 4 little-endian `uint32_t` words masked by `0x7FFFFFFF`.
+2. Concatenate `challenge + productId`, pad with ASCII `'0'` (`0x30`) to an 8-byte boundary, and read as little-endian `uint32_t` pairs `(w0, w1)`.
+3. Accumulate `high` and `low` modulo `0x7FFFFFFF` using multiplier `0x0E79A9C1` and `md5Int[0..3]`.
+4. Finalize `keyHigh = (high + md5Int[1]) % 0x7FFFFFFF`, `keyLow = (low + md5Int[3]) % 0x7FFFFFFF`, XOR `[keyHigh, keyLow, keyHigh, keyLow]` into the 4 little-endian MD5 dwords, and lowercase-hex encode all 16 bytes.
+
+### B. `<msnobj>` Descriptors (`src/net/msn_object.cpp`)
+Used for Custom Emoticons (`Type="2"`), Display Pictures (`Type="3"`), Backgrounds (`Type="5"`), Dynamic Display Pictures (`Type="7"`), Winks (`Type="8"`), Voice Clips (`Type="11"`), and WLM 2009 Scenes (`Type="12"`):
+- `SHA1D = Base64(SHA-1(payloadBytes))`
+- `SHA1C = Base64(SHA-1("Creator" + creator + "Size" + size + "Type" + type + "Location" + location + "Friendly" + friendly + "SHA1D" + sha1d))`
+
+### C. MSNP2P v1 Binary Header & MSNSLP/1.0 Signaling (`src/net/msnslp_p2p.cpp`)
+Wrapped inside Switchboard `MSG` payloads with `Content-Type: application/x-msnmsgrp2p` and `P2P-Dest: <email>`:
+- **48-byte little-endian binary header:** `sessionId (4)`, `identifier (4)`, `offset (8)`, `totalSize (8)`, `messageLength (4)`, `flags (4)`, `ackId (4)`, `ackUniqueId (4)`, `ackDataSize (8)`.
+- **Payload:** Either SIP-like `MSNSLP/1.0` signaling (`INVITE MSNMSGR:...`, `MSNSLP/1.0 200 OK`, `BYE MSNMSGR:...`, `EUF-GUID: {A4268EEC-FEC5-49E5-95C3-F126696BDBF6}` for Display Pictures / `{5D3E02AB-6190-11D3-BBBB-00C04F795683}` for File Transfer) or binary data chunks (`<= 1202` bytes over Switchboard).
+- **4-byte big-endian footer:** `ApplicationID` (`0` = signaling, `1` = MSNObject, `2` = File Transfer).
+
+### D. `UUX`/`UBX`, Nudges, SOAP RPS/ABService/OIM & MPOP (`src/net/msnp_modern.cpp`)
+- **MSNP11/12 (`7.5`):** `UUX <trid> <len>\r\n<Data><PSM>...</PSM><CurrentMedia>\0Music\01\0{0} - {1}\0Title\0Artist\0Album\0\0</CurrentMedia></Data>`, plus Switchboard Nudges (`Content-Type: text/x-msnmsgr-datacast\r\n\r\nID: 1\r\n\r\n`) and Winks (`ID: 2`).
+- **MSNP13–15 (`8.5`):** `USR <trid> SSO I <email>` -> `USR <trid> SSO S <policy> <nonce>` -> SOAP `RequestMultipleSecurityTokens` (`BinarySecurityToken`) -> SOAP `ABFindAll` / `FindMembership` contact sync -> SOAP `OIM` (`Store2` / `<MD><M>...</M></MD>`).
+- **MSNP16–21 (`2009` / `2012`):** **MPOP** endpoint addressing (`email;{MachineGUID}`), `UUX <EndpointData>` / `<PrivateEndpointData>`, `UBN`/`UUN` endpoint notifications, Scenes, and Circles.

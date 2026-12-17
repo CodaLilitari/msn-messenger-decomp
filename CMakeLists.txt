@@ -7,6 +7,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(MSN_CORE_SOURCES
     src/net/msnp8_parser.cpp
     src/net/md5.cpp
+    src/net/msnp_chl.cpp
+    src/net/msn_object.cpp
+    src/net/msnslp_p2p.cpp
+    src/net/msnp_modern.cpp
     src/net/passport_twn.cpp
     src/net/msnftp.cpp
     src/net/mns_session.cpp
@@ -62,6 +66,39 @@ if(WIN32)
     target_include_directories(msnmsgr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(msnmsgr PRIVATE msn_msnp8 ws2_32 winhttp comctl32 advapi32 user32 gdi32 shell32 ole32)
     target_link_options(msnmsgr PRIVATE ${MSN_WIN32_LINK_FLAGS})
+
+    # Companion era DLLs with 100% exact ordinal+name PE export parity (28/28 total across 5 DLLs)
+    foreach(dll_spec
+        "psmsong;src/psmsong/psmsong.cpp;src/psmsong/psmsong.def"
+        "msgrapp;src/msgrapp/msgrapp.cpp;src/msgrapp/msgrapp.def"
+        "transp;src/transp/transp.cpp;src/transp/transp.def"
+        "presim;src/presim/presim.cpp;src/presim/presim.def"
+    )
+        list(GET dll_spec 0 _tname)
+        list(GET dll_spec 1 _tsrc)
+        list(GET dll_spec 2 _tdef)
+        add_library(${_tname} SHARED ${_tsrc} ${_tdef})
+        set_target_properties(${_tname} PROPERTIES PREFIX "")
+        target_link_libraries(${_tname} PRIVATE msn_msnp8 ole32 uuid)
+        if(MINGW)
+            target_link_options(${_tname} PRIVATE "-Wl,--enable-stdcall-fixup" ${MSN_WIN32_LINK_FLAGS})
+        endif()
+    endforeach()
+
+    # Multi-era standalone Win32 clients (6.2 MSNP10, 7.5 MSNP12, 8.5 MSNP15, WLM 2009 MSNP18)
+    foreach(era_spec
+        "msn62;62"
+        "msn75;75"
+        "wlm85;85"
+        "wlm2009;2009"
+    )
+        list(GET era_spec 0 _ename)
+        list(GET era_spec 1 _ecode)
+        add_executable(${_ename} WIN32 src/client/multi_era_ui.cpp)
+        target_compile_definitions(${_ename} PRIVATE MSN_TARGET_ERA=${_ecode})
+        target_link_libraries(${_ename} PRIVATE msn_msnp8 ws2_32 winhttp comctl32 advapi32 user32 gdi32 shell32 ole32)
+        target_link_options(${_ename} PRIVATE ${MSN_WIN32_LINK_FLAGS})
+    endforeach()
 else()
     enable_testing()
     find_package(Threads REQUIRED)
@@ -73,4 +110,8 @@ else()
     add_executable(test_msnp8 tests/test_msnp8.cpp)
     target_link_libraries(test_msnp8 PRIVATE msn_msnp8 Threads::Threads)
     add_test(NAME test_msnp8 COMMAND test_msnp8)
+
+    add_executable(test_msnp_eras tests/test_msnp_eras.cpp)
+    target_link_libraries(test_msnp_eras PRIVATE msn_msnp8 Threads::Threads)
+    add_test(NAME test_msnp_eras COMMAND test_msnp_eras)
 endif()

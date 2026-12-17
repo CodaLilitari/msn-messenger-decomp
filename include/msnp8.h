@@ -68,6 +68,19 @@ static constexpr uint32_t kURL = make_fourcc('U','R','L',' ');
 static constexpr uint32_t kNOT = make_fourcc('N','O','T',' ');
 static constexpr uint32_t kOUT = make_fourcc('O','U','T',' ');
 static constexpr uint32_t kPAG = make_fourcc('P','A','G',' ');
+// MSNP11–MSNP21 extensions (7.5 / 8.5 / WLM 2009 / WLM 2012)
+static constexpr uint32_t kUUX = make_fourcc('U','U','X',' ');
+static constexpr uint32_t kUBX = make_fourcc('U','B','X',' ');
+static constexpr uint32_t kUBN = make_fourcc('U','B','N',' ');
+static constexpr uint32_t kUUN = make_fourcc('U','U','N',' ');
+static constexpr uint32_t kADL = make_fourcc('A','D','L',' ');
+static constexpr uint32_t kRML = make_fourcc('R','M','L',' ');
+static constexpr uint32_t kFQY = make_fourcc('F','Q','Y',' ');
+static constexpr uint32_t kSBS = make_fourcc('S','B','S',' ');
+static constexpr uint32_t kSDG = make_fourcc('S','D','G',' ');
+static constexpr uint32_t kNFY = make_fourcc('N','F','Y',' ');
+static constexpr uint32_t kPUT = make_fourcc('P','U','T',' ');
+static constexpr uint32_t kDEL = make_fourcc('D','E','L',' ');
 } // namespace cmd
 
 struct MsnpCommand {

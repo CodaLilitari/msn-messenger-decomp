@@ -1,0 +1,10 @@
+LIBRARY transp.dll
+EXPORTS
+    CreateObjectStoreService @1
+    CreateTransportComObject @2
+    CreateTransportService   @3
+    InitTransportExeLogging  @4
+    DllCanUnloadNow          @5
+    DllGetClassObject        @6
+    DllRegisterServer        @7
+    DllUnregisterServer      @8

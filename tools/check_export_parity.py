@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Verify exact ordinal + name PE export-table parity for rebuilt MSN Messenger 5.0 DLLs."""
+"""Verify exact ordinal + name PE export-table parity for rebuilt MSN Messenger / WLM DLLs (5.0–2012)."""
 import os
 import sys
 import pefile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REF_MAP = {
-    "msgsc.dll": os.path.join(ROOT, "reference", "extracted", "msn-5.0.0540",
-                              "msgscdll.ADEB440D_7847_4F65_80BD_899870ED2EC9"),
+    "msgsc.dll":   os.path.join(ROOT, "reference", "extracted", "msn-5.0.0540",
+                                "msgscdll.ADEB440D_7847_4F65_80BD_899870ED2EC9"),
+    "psmsong.dll": os.path.join(ROOT, "reference", "extracted", "msn-7.5.0324", "files", "psmsongdll"),
+    "msgrapp.dll": os.path.join(ROOT, "reference", "extracted", "msn-7.5.0324", "files", "msgrappdll"),
+    "transp.dll":  os.path.join(ROOT, "reference", "extracted", "wlm-14.0.8117", "files", "transpdll"),
+    "presim.dll":  os.path.join(ROOT, "reference", "extracted", "wlm-16.4.3528-core", "files", "presimdll"),
 }
 BUILD_DIR = os.path.join(ROOT, "build-win32")
+
 
 def main() -> int:
     total = 0
@@ -23,8 +28,9 @@ def main() -> int:
             return 1
         print(f"[PASS] {dll:15s}: {len(our_exp):2d}/{len(ref_exp):2d} exact ordinal+name exports")
         total += len(our_exp)
-    print(f"ALL {len(REF_MAP)} MSN Messenger 5.0 DLLs verified ({total}/{total} exports match 100%).")
+    print(f"ALL {len(REF_MAP)} MSN / WLM DLLs verified ({total}/{total} exports match 100%).")
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

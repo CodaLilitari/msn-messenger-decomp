@@ -1,0 +1,86 @@
+digraph MsnErasEvolution {
+    graph [
+        rankdir=TB,
+        bgcolor="#F7FAFD",
+        fontname="DejaVu Sans",
+        fontsize=13,
+        fontcolor="#0F2C59",
+        pad=0.35,
+        nodesep=0.45,
+        ranksep=0.55,
+        splines=ortho,
+        label="Microsoft MSN Messenger & Windows Live Messenger (2002–2012) — 6-Era Clean-Room Lineage\n11 Standalone Win32 Binaries (6 EXEs + 5 DLLs, 28/28 Exact Export Parity) | 6/6 Retail Installers Verified",
+        labelloc=t
+    ];
+
+    node [
+        shape=box,
+        style="rounded,filled",
+        fontname="DejaVu Sans",
+        fontsize=9.5,
+        margin="0.16,0.10",
+        penwidth=1.4
+    ];
+
+    edge [
+        color="#3B6EA5",
+        penwidth=1.6,
+        arrowsize=0.8
+    ];
+
+    subgraph cluster_msn {
+        label="Classic MSN Messenger Era (2002–2005 | MSNP8 -> MSNP12 | Tweener 1.4 Auth)";
+        style="rounded,filled";
+        fillcolor="#EEF5FD";
+        color="#4B7BB6";
+        fontcolor="#103766";
+
+        e50 [
+            label="MSN 5.0 (5.0.0540)\n2002 | MSNP8\nPure Win32 / ATL\n529 RTTI | 3 TypeLibs\nPROD0038W!61ZTF9 (^0xB7)\nClassic MD5 CHL\nBuild: msnmsgr.exe, msmsgs.exe, msgsc.dll",
+            fillcolor="#FFFFFF", color="#2B6CB0"
+        ];
+
+        e62 [
+            label="MSN 6.2 (6.2.0205)\n2004 | MSNP10\nDirectUI (3 UIFILEs) + Display Pics\n1,215 RTTI | 6 TypeLibs\nPROD0076ENE8*@AW (^0xB7)\n<msnobj> + MSNSLP/1.0 P2P v1\nBuild: msn62.exe",
+            fillcolor="#E1F0FD", color="#2B6CB0"
+        ];
+
+        e75 [
+            label="MSN 7.5 (7.5.0324)\n2005 | MSNP12 (Golden Era)\nDirectUI (25 UIFILEs) + Nudges\n2,841 RTTI | FlashBang Winks\nPROD0101{0RM?UBW (^0xB7)\n64-bit CHL (0x007B221A) + UUX\nBuild: msn75.exe, psmsong.dll, msgrapp.dll",
+            fillcolor="#CBE6FA", color="#1D6FA5"
+        ];
+
+        { rank=same; e50 -> e62 -> e75; }
+    }
+
+    subgraph cluster_wlm {
+        label="Windows Live Messenger Era (2007–2012 | MSNP15 -> MSNP21 | SOAP RPS/SSO & MPOP)";
+        labelloc=b;
+        style="rounded,filled";
+        fillcolor="#EDF8F6";
+        color="#1D8A7B";
+        fontcolor="#0E4D45";
+
+        e85 [
+            label="WLM 8.5 (8.5.1302)\n2007 | MSNP15 (Aero Aqua)\nmsncore.dll (1,771 exp) + msgsres\n4,795 RTTI (Peak RTTI!)\nPROD0119GSJUC$18 (^0xB7)\nSOAP RPS/SSO + ABService + OIM\nBuild: wlm85.exe",
+            fillcolor="#D2F1F5", color="#167BA0"
+        ];
+
+        e2009 [
+            label="WLM 2009 (14.0.8117)\n2009 | MSNP18 (Classic Peak)\nuxcore.dll + uxctx.dll + Scenes\nRTTI Stripped | 8 TypeLibs\nPROD0119GSJUC$18 (^0xB7)\nMPOP {GUID} + Circles + P2P v2\nBuild: wlm2009.exe, transp.dll (8/8)",
+            fillcolor="#D6F4E5", color="#238458"
+        ];
+
+        e2012 [
+            label="WLM 2012 (16.4.3528)\n2012 | MSNP21 (Final Release)\npresim.dll (MSNP17–21) + abssm\nRTTI Stripped | 9 TypeLibs\nPROD0120PW!CCV9@ (Plaintext!)\nUnified Social / MPOP / MSNP21\nBuild: presim.dll (10/10)",
+            fillcolor="#ECE6FA", color="#5B429E"
+        ];
+
+        { rank=same; e85 -> e2009 -> e2012; }
+    }
+
+    e50 -> e85 [style=invis];
+    e62 -> e2009 [style=invis];
+    e75 -> e2012 [style=invis];
+    e75 -> e85 [constraint=false, style=dashed, color="#1D8A7B"];
+}
