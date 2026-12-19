@@ -22,6 +22,7 @@
 #define MSN_TARGET_ERA 50
 #include "conversation_view.h"
 #include "messenger_setup.h"
+#include "passport_dialog.h"
 
 namespace {
 
@@ -273,41 +274,15 @@ void ShowSignInToast(int x, int y) {
 LRESULT CALLBACK SignOnDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_CREATE: {
-            HFONT hFont = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-            auto mkLbl = [&](const char *t, int x, int y, int w) {
-                HWND h = CreateWindowExA(0, "STATIC", t, WS_CHILD | WS_VISIBLE, x, y, w, 18, hwnd, NULL, g_module.hInstance, NULL);
-                SendMessageA(h, WM_SETFONT, reinterpret_cast<WPARAM>(hFont), TRUE);
-            };
-            // Layout from dialog 201. This local settings stub never asks for a real password.
-            HWND label=CreateWindowExA(0,"STATIC","Sign-in name:",WS_CHILD|WS_VISIBLE|SS_RIGHT,7,15,118,18,hwnd,nullptr,g_module.hInstance,nullptr);
-            HWND passLabel=CreateWindowExA(0,"STATIC","Password:",WS_CHILD|WS_VISIBLE|SS_RIGHT,7,96,118,18,hwnd,nullptr,g_module.hInstance,nullptr);
-            mkLbl("Examples:",67,43,62);
-            mkLbl("name_123@hotmail.com",131,43,161);
-            mkLbl("name@msn.com",131,59,160);
-            mkLbl("Local settings only",302,15,116);
-            auto input=[&](int control,int y,const char *text,DWORD flags) {
-                return CreateWindowExA(WS_EX_CLIENTEDGE,"EDIT",text,WS_CHILD|WS_TABSTOP|WS_VISIBLE|ES_AUTOHSCROLL|flags,
-                                       130,y,165,22,hwnd,messenger::id(control),g_module.hInstance,nullptr);
-            };
-            auto email=input(kIdcSignEmail,12,g_module.myEmail.c_str(),ES_READONLY);
-            auto pass=input(kIdcSignPass,92,"",WS_DISABLED);
-            auto remember=messenger::child(hwnd,3010,"BUTTON","Remember my name and password on this computer",WS_DISABLED|BS_CHECKBOX);
-            MoveWindow(remember,11,124,385,18,TRUE);
-            auto line=messenger::child(hwnd,3011,"STATIC","",SS_ETCHEDHORZ);
-            MoveWindow(line,10,151,396,2,TRUE);
-            auto server=messenger::child(hwnd,3012,"BUTTON","&Server...",WS_TABSTOP);
-            MoveWindow(server,10,165,111,24,TRUE);
-            auto ok=messenger::child(hwnd,kIdcSignOk,"BUTTON","OK",WS_TABSTOP|BS_DEFPUSHBUTTON);
-            MoveWindow(ok,247,165,76,24,TRUE);
-            auto cancel=messenger::child(hwnd,kIdcSignCancel,"BUTTON","Cancel",WS_TABSTOP);
-            MoveWindow(cancel,329,165,76,24,TRUE);
+            messenger::passportControls(hwnd,g_module.myEmail.c_str(),true);
             auto endpoint=g_module.dispatchEndpoint.host+":"+std::to_string(g_module.dispatchEndpoint.port);
-            auto host=input(kIdcSignServer,201,endpoint.c_str(),0);
+            auto host=messenger::child(hwnd,kIdcSignServer,"EDIT",endpoint.c_str(),
+                                       WS_BORDER|WS_TABSTOP|ES_AUTOHSCROLL);
+            MoveWindow(host,130,201,165,22,TRUE);
             auto hostLabel=messenger::child(hwnd,3013,"STATIC","Server:",SS_RIGHT);
             MoveWindow(hostLabel,7,204,118,18,TRUE);
-            for (auto h : {label,passLabel,email,pass,host}) SendMessage(h,WM_SETFONT,reinterpret_cast<WPARAM>(hFont),TRUE);
             ShowWindow(host,SW_HIDE); ShowWindow(hostLabel,SW_HIDE);
-            SetFocus(ok);
+            SetFocus(GetDlgItem(hwnd,kIdcSignOk));
             return 0;
         }
         case WM_COMMAND:

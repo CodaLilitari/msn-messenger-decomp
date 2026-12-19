@@ -4,7 +4,7 @@ Check a box only for the behavior named on its line. A checked item records a wo
 
 ## MSN Messenger 5.0.0540
 
-- [x] Account dialog based on English dialog 201, including the server control.
+- [x] English dialog 201 with three examples, inactive recovery and Passport controls, plus the local Server extension.
 - [x] Compact contact list with My Status, seven states, inbox row and grouping under Tools.
 - [x] Conversation with right-hand tasks, camera and voice headings, compose toolbar and Send.
 - [x] Emoticons button with a 30-choice picker. PNG 727 has 47 cells. The music and envelope positions differ from subsequent releases.
@@ -13,39 +13,44 @@ Check a box only for the behavior named on its line. A checked item records a wo
 
 ## MSN Messenger 6.2.0205
 
+- [x] Separate dialog 201 with Cancel, OK and return to the signed-out window.
 - [x] Contact tabs, seven states and sorting under Contacts.
 - [x] Five conversation actions, recipient row, unequal picture sizes and Backgrounds placement.
 - [x] Emoticon button matching UIFILE 920's command 40239 position. PNG 727 has 79 cells.
 - [x] Local notification window.
-- [ ] Rebuild the sign-in screen. Verify the contact frame, notification and ten-column picker against 6.2. The conversation screenshot reference is for 6.0.
+- [ ] Compare the signed-out background, contact frame, notification and ten-column picker against 6.2. The conversation screenshot reference is for 6.0.
 
 ## MSN Messenger 7.5.0324
 
+- [x] Integrated sign-in using UIFILE 947, status selection, Passport footer and optional PNG 735.
 - [x] Contact picture, music line, service tabs, status and grouping.
 - [x] Six conversation actions, Voice Clip position, nudge event and stacked Send and Search.
 - [x] Ten-column picker and two-row recent capacity. UIFILE 940 defines 31-pixel items and a 2 × 10 recent grid. PNG 727 has 79 cells.
 - [x] Local nudge notification window.
-- [ ] Rebuild sign-in, pinned and custom emoticons, voice recording and the missing service dialogs. Verify the notification timing.
+- [ ] Verify the original sign-in frame and notification timing. Restore pinned and custom emoticons, voice recording and missing service dialogs.
 
 ## Windows Live Messenger 8.5.1302
 
+- [x] Type 4004 item 947 sign-in with centered profile tile, status picker and four footer links shown inactive.
 - [x] Contact search by name or address, grouping, seven states including In a call.
 - [x] Conversation with compact toolbar, right-side pictures and local nudge.
 - [x] Eleven-column picker and two-row recent capacity. Resource type 4004 item 940 defines 31-pixel items and a 2 × 11 recent grid. Type 4000 item 202 has 97 cell positions.
 - [x] Local offline-message notification window.
-- [ ] Rebuild sign-in, pinned items and filter commands. Verify the conversation against the final 8.5 release and compare the notification to the original.
+- [ ] Compare the original frameless sign-in chrome, final 8.5 conversation and notification. Restore pinned items and filter commands.
 
 ## Windows Live Messenger 2009 (14.0.8117)
 
+- [x] Type 4010 item 947 sign-in with scene, user tile, password hint and four available initial states.
 - [x] Scene header, four presence choices, search, Favorites, Groups and What's new placement.
 - [x] Left-side picture borders, local status changes and compose tools below the text.
 - [x] Emoticon popup with recent choices. Resource type 4010 item 940 identifies the menu and image host. Type 4000 item 202 has 80 cells.
 - [x] Local multiple-location notification window.
-- [ ] Rebuild sign-in, category management and scene controls. Verify the eleven-column layout inferred from 8.5 and the multiple-location alert against 2009.
+- [ ] Verify the sign-in layout, eleven-column picker inferred from 8.5 and multiple-location alert against 2009. Restore category management and scene controls.
 
 ## Shared follow-up checks
 
 - [x] Independently select built-in or matching local artwork at startup and reopen the choice from Help.
+- [x] Enter the fixed sample roster from [signed-out mode](GUI.md#try-the-sign-in-screens) and return with File → Sign Out in the four releases after 5.0. Password entry, saved accounts and online services remain disabled.
 - [x] Open a conversation, insert a text shortcut from the picker and return to the draft. Only [30 shared choices](../src/client/emoticon_picker.h) are mapped. Source cell counts include positions outside this subset.
 - [ ] Verify original keyboard bindings, default ordering, custom and pinned content, animated images and inline rich text. Alt+Down and the shortcut footer are reconstruction conveniences.
 - [ ] Compare menu states, accessibility, minimum sizes, focus order, fonts, high DPI and notification placement on native Windows. No live account, delivery or network behavior is certified here.

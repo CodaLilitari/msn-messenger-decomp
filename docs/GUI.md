@@ -19,6 +19,26 @@ After the Win32 build, run any of the following from the build directory.
 
 Expand or collapse contact groups with their tree controls. Double-click a person or use Enter to open that conversation. Type into the Windows Live search box to filter the local roster by name or address. Enter opens a match. The compose field accepts Shift+Enter for a line break and Enter to append a local message. The smiley inserts text, the font menu changes input weight and the nudge button adds a transcript event from 7.5 onward. No contact is notified.
 
+## Try the sign-in screens
+
+The **Sign In** action from 6.2 onward opens local sample contacts. There is one fixed demonstration identity. Password boxes cannot receive text. Remembering accounts, automatic sign-in, account recovery, sign-up, privacy and service links are visual references only.
+
+| MSN Messenger 5.0 | MSN Messenger 6.2 |
+| --- | --- |
+| ![5.0 local settings](screenshots/desktop-signon.png) | ![6.2 .NET Messenger Service dialog](screenshots/desktop-msn62-signon.png) |
+
+**5.0 and 6.2** use the same English dialog 201 geometry. Pass `--signon` to open it immediately. The [shared controls](../src/client/passport_dialog.h) follow the original 275 × 119 dialog units, including three example addresses, recovery button and Passport block. The 5.0 **Server** extension remains available for the existing settings flow. In 6.2, Escape or Cancel returns to the [signed-out window](screenshots/desktop-msn62-home-signon.png). Click **Sign In** to reopen the dialog and **OK** to view the sample roster.
+
+| MSN Messenger 7.5 | Windows Live Messenger 8.5 | Windows Live Messenger 2009 |
+| --- | --- | --- |
+| ![7.5 status and Passport links](screenshots/desktop-msn75-signon.png) | ![8.5 tile and status](screenshots/desktop-wlm85-signon.png) | ![2009 scene and account fields](screenshots/desktop-wlm2009-signon.png) |
+
+**7.5, 8.5 and 2009** start with the [sign-in controls](../src/client/sign_in_view.h) inside the main window. Choose an initial status and press Enter or click **Sign In**. Keyboard users can press Shift+Tab from the button, change status with the arrows, then press Enter. The status choices match each version. A fresh sign-in starts with Online or Available selected.
+
+From 6.2 onward **File → Sign Out** returns to the signed-out view and hides conversations. Signing back in restores their drafts for this run. **Help → Artwork** works in either view. For a direct contact list and conversation, use `--preview`. Both `--preview` and `--signon` suppress the loopback demo. The optional artwork dialog still runs before these modes unless bypassed or previously answered.
+
+The release-specific layouts follow resource 947 in each client. MSN 7.5 UIFILE 947 specifies the top gradient, 175-pixel password field and PNG 735 watermark. The same 141 × 132 PNG also exists in 6.2. Its use in the 6.2 background is an approximation. Live 8.5 type 4004 item 947 describes the centered tile area, options, sign-in controls and lower link group. Live 2009 type 4010 item 947 identifies the scene, tile, heading, field hints and status controls. Positions inferred from control names and native window chrome still need a matching screen comparison.
+
 ## Insert an emoticon
 
 Click the smiley in a conversation or press **Alt+Down** while typing. In MSN 5.0 through 7.5, **Actions → Insert an Emoticon** also opens the grid. Move the pointer over an image or navigate with the arrow keys to read its name and shortcut. Click, press Enter or press Space to insert the shortcut at the caret or replace selected text. Escape cancels. From 7.5 onward the chooser also lists recent picks for this run, shared between conversations.
@@ -100,8 +120,8 @@ Use `--built-in` or `--artwork` to bypass the dialog for one run without changin
 | Program | Required matching file | Selected resources |
 | --- | --- | --- |
 | msnmsgr | 5.0.0540 msnmsgr.exe | Group icon 1, GIF 415 and PNG 727 |
-| msn62 | 6.2.0205 msnmsgr.exe | Group icon 1, GIF 415, PNG 298–299, 727, 808–812 and 1041 |
-| msn75 | 7.5.0324 msnmsgr.exe | Group icon 1, GIF 415, PNG 298–299, 727, 808–813, 1041, 1091–1092, 1096, 2006 and 2044 |
+| msn62 | 6.2.0205 msnmsgr.exe | Group icon 1, GIF 415, PNG 298–299, 727, 735, 808–812 and 1041 |
+| msn75 | 7.5.0324 msnmsgr.exe | Group icon 1, GIF 415, PNG 298–299, 727, 735, 808–813, 1041, 1091–1092, 1096, 2006 and 2044 |
 | wlm85 | 8.5.1302 msgsres.dll | Group icon 1 and resource type 4000 entries 202, 234, 235 and 1472 |
 | wlm2009 | 14.0.8117 msgsres.dll | Group icon 1 and resource type 4000 entries 202, 582, 608 and 1472 |
 
@@ -110,6 +130,20 @@ The 6.2 and 7.5 chat toolbar positions follow their respective UIFILE 920 image 
 The original installation remains the user's own local reference. Keep original files, images and captures showing them out of the project and distributions.
 
 ## Verification
+
+### Sign-in checks
+
+The rebuilt x86 programs ran in a 934 × 660 Xvfb desktop under Wine with the existing 96-DPI profile. Screenshots above use built-in artwork only. The following checks passed.
+
+1. Start 5.0 with `--signon --built-in`. From OK use Shift+Tab and Enter to expand Server, then Escape to dismiss. The dialog expanded from 431 × 235 to 431 × 267 pixels in this environment.
+2. Start 6.2 with the same switches. Escape returns to the signed-out view. Click Sign In, then press Enter in dialog 201 to see the roster.
+3. In 7.5, 8.5 and 2009 use Shift+Tab, Down and Enter on the signed-out view. The roster shows Busy. File → Sign Out restores the initial selection.
+4. Start each of the four later clients with `--preview --built-in`. Type an unsent draft. Sign out, verify the conversation disappears, maximize and restore the signed-out window, then use the mouse to enter the roster again. In each version the editor pixels changed after typing and matched the written draft after returning.
+5. Launch each later version with its matching local file. The 6.2 logo, the three later tiles and both MSN watermarks differed from the built-in render. Alt+H then W opened Artwork from the signed-out view. A missing 7.5 file produced the same tile pixels as the built-in choice.
+
+These checks exercised local windows and sample data. They used no original program execution, live sign-in or native file picker.
+
+### Conversations and contacts
 
 The five x86 previews opened the picker with Alt+Down, inserted Laugh with Right and Enter and reopened from the smiley button. Escape dismissed the popup. A second mouse selection replaced the highlighted shortcut with Smile. In the 2009 preview, the keyboard check also covered opening the popup under a stationary pointer. For each matching local file the image cells differed from the built-in display. These are sampled interaction and rendering checks. They do not cover every shortcut or a full recent list.
 

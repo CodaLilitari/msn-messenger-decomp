@@ -32,7 +32,7 @@ struct Options {
             }
         }
         LocalFree(args);
-        if (preview || check) demo=false;
+        if (preview || signon || check) demo=false;
     }
 };
 
@@ -140,7 +140,7 @@ struct LocalArtwork {
     HICON icon=nullptr;
     LocalImage banner,remote,self,group,faces,logo;
     LocalImage toolbar[6];
-    LocalImage song,mail,space,today,add;
+    LocalImage song,mail,space,today,add,watermark;
     void shutdown() {
         clear();
         if (token) Gdiplus::GdiplusShutdown(token);
@@ -149,7 +149,7 @@ struct LocalArtwork {
     void clear() {
         banner.clear();remote.clear();self.clear();group.clear();faces.clear();logo.clear();
         for (auto &image : toolbar) image.clear();
-        song.clear();mail.clear();space.clear();today.clear();add.clear();
+        song.clear();mail.clear();space.clear();today.clear();add.clear();watermark.clear();
         if (icon) DestroyIcon(icon);
         icon=nullptr;
     }
@@ -172,7 +172,7 @@ struct LocalArtwork {
         }
         if (MSN_TARGET_ERA==62 || MSN_TARGET_ERA==75) {
             ok=ok && remote.read(source,L"PNG",298,96,96) && self.read(source,L"PNG",299,96,96) &&
-                logo.read(source,L"PNG",1041,50,21);
+                logo.read(source,L"PNG",1041,50,21) && watermark.read(source,L"PNG",735,141,132);
             // Native toolbar order from each release's UIFILE 920.
             struct Glyph { int id; UINT w,h; };
             constexpr Glyph msn62[]={{808,32,29},{810,31,29},{812,23,29},{811,31,29},{809,34,29}};

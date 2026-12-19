@@ -25,6 +25,8 @@ Open the rebuilt desktop client. Choose **Browse** and **Use selected artwork** 
 
 ## Desktop windows
 
+MSN Messenger 6.2 through Windows Live Messenger 2009 start at their [signed-out windows](docs/GUI.md#try-the-sign-in-screens). Choose **Sign In** to enter the offline sample roster. Password entry is disabled. The 5.0 dialog opens from **File → Sign In** and retains its local server settings.
+
 Run `msn75.exe --preview` to open an offline contact list, conversation and alert. The same switch works in the 5.0, 6.2, 8.5 and 2009 clients. The [window reconstruction notes](docs/GUI.md) describe the per-version layouts, controls, optional local artwork, reference evidence and remaining gaps. For a matching installation, `--artwork` accepts an explicit resource file at launch.
 
 | MSN Messenger 5.0 | MSN Messenger 7.5 | Windows Live Messenger 2009 |

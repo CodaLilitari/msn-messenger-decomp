@@ -28,10 +28,12 @@
 
 #include "conversation_view.h"
 #include "messenger_setup.h"
+#include "sign_in_view.h"
 
 namespace {
 
 messenger::ContactView contacts;
+messenger::SignInView signIn;
 bool preview = false;
 
 constexpr int kTargetEra = MSN_TARGET_ERA;
@@ -220,6 +222,25 @@ void OpenChat(const messenger::Contact &c) {
     g_app.hwndConv=messenger::openChat(kConvCls,c,g_app.myFriendly,g_app.transcript);
 }
 
+// Keep any unsent local drafts intact when returning to the signed-out view.
+BOOL CALLBACK ShowConversation(HWND w,LPARAM show) {
+    char cls[64]{};
+    GetClassNameA(w,cls,sizeof(cls));
+    if (std::strcmp(cls,kConvCls)==0) ShowWindow(w,show ? SW_SHOWNOACTIVATE : SW_HIDE);
+    return TRUE;
+}
+
+void ShowAccount(HWND hwnd,bool signedOut) {
+    if (signedOut && IsWindow(g_app.hwndToast)) {
+        DestroyWindow(g_app.hwndToast);
+        g_app.hwndToast=nullptr;
+    }
+    for (auto w : {contacts.tree,contacts.search}) if (w) ShowWindow(w,signedOut ? SW_HIDE : SW_SHOW);
+    signIn.toggle(hwnd,signedOut);
+    EnumThreadWindows(GetCurrentThreadId(),ShowConversation,signedOut ? 0 : 1);
+    if (!signedOut) SetFocus(contacts.search ? contacts.search : contacts.tree);
+}
+
 LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     using namespace messenger;
     switch (msg) {
@@ -230,26 +251,41 @@ LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             contacts.people=sampleContacts();
             if (scene) contacts.people.push_back({"Retro-Decomp Circle","",Online});
             contacts.populate();
+            ShowAccount(hwnd,!preview && !g_app.demoMode);
             return 0;
         case WM_GETMINMAXINFO:
-            reinterpret_cast<MINMAXINFO *>(lParam)->ptMinTrackSize={282,368};
+            reinterpret_cast<MINMAXINFO *>(lParam)->ptMinTrackSize={282,signIn.active ? SignInView::minHeight : 368};
             return 0;
         case WM_SIZE:
-            if (wParam!=SIZE_MINIMIZED) contacts.layout(LOWORD(lParam),HIWORD(lParam));
+            if (wParam!=SIZE_MINIMIZED) {
+                contacts.layout(LOWORD(lParam),HIWORD(lParam));
+                if (signIn.active) signIn.layout(LOWORD(lParam),HIWORD(lParam));
+            }
             InvalidateRect(hwnd,nullptr,TRUE);
             return 0;
         case WM_PAINT: {
             PAINTSTRUCT ps{}; RECT r{}; GetClientRect(hwnd,&r);
             HDC dc=BeginPaint(hwnd,&ps);
-            contacts.paint(dc,r.right,r.bottom,g_app.myFriendly);
+            if (signIn.active) signIn.paint(dc,r.right,r.bottom);
+            else contacts.paint(dc,r.right,r.bottom,g_app.myFriendly);
             EndPaint(hwnd,&ps);
             return 0;
         }
         case WM_LBUTTONUP:
-            statusMenu.click(hwnd,HIWORD(lParam));
+            if (!signIn.active) statusMenu.click(hwnd,HIWORD(lParam));
             return 0;
-        case WM_NOTIFY: return contacts.notify(reinterpret_cast<NMHDR *>(lParam),OpenChat);
+        case WM_NOTIFY: return signIn.active ? 0 : contacts.notify(reinterpret_cast<NMHDR *>(lParam),OpenChat);
         case WM_COMMAND:
+            if (LOWORD(wParam)==SignInView::submit) {
+                if (signIn.active && signIn.confirm(hwnd)) ShowAccount(hwnd,false);
+                return 0;
+            }
+            if (LOWORD(wParam)==SignInView::leave) {
+                if (!signIn.active) ShowAccount(hwnd,true);
+                return 0;
+            }
+            if (signIn.active && LOWORD(wParam)!=2 && LOWORD(wParam)!=6 && LOWORD(wParam)!=chooseArtId)
+                return 0;
             if (statusMenu.handle(LOWORD(wParam)) || contacts.sort(LOWORD(wParam))) return 0;
             if (LOWORD(wParam)==ContactView::searchId && HIWORD(wParam)==EN_CHANGE) contacts.populate();
             if (LOWORD(wParam)==2) DestroyWindow(hwnd);
@@ -276,6 +312,9 @@ HMENU BuildMenu() {
     using namespace messenger;
     auto menu=CreateMenu();
     auto file=CreatePopupMenu();
+    AppendMenuA(file,MF_STRING,SignInView::submit,live ? "S&ign in" : "S&ign In...");
+    AppendMenuA(file,MF_STRING,SignInView::leave,live ? "Sig&n out" : "Sig&n Out");
+    AppendMenuA(file,MF_SEPARATOR,0,nullptr);
     statusMenu.appendTo(file);
     AppendMenuA(file,MF_SEPARATOR,0,nullptr);
     AppendMenuA(file,MF_STRING,2,"E&xit");
@@ -336,6 +375,11 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
         ShowWindow(g_app.hwndMain, nCmdShow);
         UpdateWindow(g_app.hwndMain);
 
+        if (signIn.active) {
+            SetFocus(signIn.action);
+            if (options.signon && messenger::era==62)
+                PostMessage(g_app.hwndMain,WM_COMMAND,messenger::SignInView::submit,0);
+        }
         if (g_app.demoMode || preview) {
             OpenChat(contacts.people.front());
             g_app.hwndToast = CreateWindowExA(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kToastCls, title,
@@ -346,6 +390,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
 
         MSG msg{};
         while (GetMessageA(&msg, NULL, 0, 0) > 0) {
+            if (signIn.key(g_app.hwndMain,msg)) continue;
             if (msg.message==WM_KEYDOWN && msg.hwnd==contacts.search && msg.wParam==VK_RETURN) {
                 SendMessage(g_app.hwndMain,WM_COMMAND,4,0);
                 continue;
