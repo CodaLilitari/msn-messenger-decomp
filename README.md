@@ -17,21 +17,11 @@ Binary-verified clean-room reverse engineering, decompilation, and modernized C/
   - `test_msnp8`: Live 3-server `MSNP8` Dispatch -> NS -> Switchboard session + 5KB multi-chunk `MSNFTP` transfer.
   - `test_msnp_eras`: All 6 eras' `CHL`/`QRY` hashes, RFC 3174 SHA-1 + `<msnobj>` `SHA1D`/`SHA1C`, live 4-chunk 4,200B **MSNSLP/1.0 + MSNP2P v1** Display Picture TCP transfer, `UUX`/`UBX` Personal Status Message + `CurrentMedia`, Nudges (`ID: 1`), SOAP Passport 3.0 RPS/SSO, SOAP `ABFindAll` + `OIM`, and live **MSNP18 MPOP** TCP handshake!
 
-## Screenshots
+## Desktop windows
 
-All screenshots are **live captures of our clean-room rebuilt Win32 executables running under Wine 10 + Xvfb** (see [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) for full walkthroughs and reproduction commands):
+Run `msn75.exe --preview` to open an offline contact list, conversation and alert. The same switch works in the 5.0, 6.2, 8.5 and 2009 clients. The [window reconstruction notes](docs/GUI.md) describe the per-version layouts, controls, optional local artwork, reference evidence and remaining gaps. For a matching installation, `--artwork` accepts an explicit resource file at launch.
 
-| MSN Messenger 5.0 (`MSNP8`) — `msnmsgr.exe --demo` | MSN Messenger 5.0 Sign-In (`--signon`) |
-|---|---|
-| ![MSN 5.0 Buddy List, IM & Toast](docs/screenshots/msn5-buddylist-im.png) | ![MSN 5.0 Sign-In Dialog](docs/screenshots/msn5-signon.png) |
-
-| MSN Messenger 6.2 (`MSNP10`) — `msn62.exe --demo` | MSN Messenger 7.5 (`MSNP12`) — `msn75.exe --demo` |
-|---|---|
-| ![MSN 6.2 DirectUI & MSNSLP P2P](docs/screenshots/msn62-directui-p2p.png) | ![MSN 7.5 Nudges & UUX Now Playing](docs/screenshots/msn75-nudge-uux.png) |
-
-| Windows Live Messenger 8.5 (`MSNP15`) — `wlm85.exe --demo` | Windows Live Messenger 2009 (`MSNP18`) — `wlm2009.exe --demo` |
-|---|---|
-| ![WLM 8.5 Aero Aqua & OIM](docs/screenshots/wlm85-aero-oim.png) | ![WLM 2009 Scene & MPOP](docs/screenshots/wlm2009-scene-mpop.png) |
+[The original screenshot gallery](docs/SCREENSHOTS.md) records the earlier protocol demonstrations.
 
 ## Clean-Room & Legal Policy
 - **Zero original Microsoft binaries, installers, WAV sounds, GIFs/PNGs, Winks, or copyrighted localization strings are committed to this repository.**

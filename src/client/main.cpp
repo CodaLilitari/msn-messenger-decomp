@@ -19,19 +19,20 @@
 #include "emoticons.h"
 #include "mns_session.h"
 
+#define MSN_TARGET_ERA 50
+#include "conversation_view.h"
+
 namespace {
+
+messenger::ContactView contacts;
+bool preview = false;
 
 constexpr const char *kMainWndClass   = "MSBLWindowClass";
 constexpr const char *kImWndClass     = "IMWindowClass";
 constexpr const char *kSignOnWndClass = "MSNSignOnDlgClass";
 constexpr const char *kToastWndClass  = "MSNPopupMsgClass";
 
-constexpr int kIdcStatusBar  = 1001;
 constexpr int kIdcBuddyList  = 1002;
-constexpr int kIdcImHistory  = 2001;
-constexpr int kIdcImInput    = 2002;
-constexpr int kIdcImSend     = 2003;
-constexpr int kIdcImTyping   = 2004;
 constexpr int kIdcSignEmail  = 3001;
 constexpr int kIdcSignPass   = 3002;
 constexpr int kIdcSignServer = 3003;
@@ -48,9 +49,6 @@ constexpr UINT kIdmStatusHidden  = 40104;
 constexpr UINT kIdmActionSendIm  = 40201;
 constexpr UINT kIdmActionAdd     = 40202;
 constexpr UINT kIdmHelpAbout     = 40301;
-
-constexpr int kHeaderHeight   = 82;
-constexpr int kTaskPaneHeight = 112;
 
 struct CMessengerModule {
     HINSTANCE hInstance = NULL;
@@ -86,73 +84,6 @@ void LoadDispatchEndpoint(msn::msnp8::Endpoint &ep) {
             msn::msnp8::parse_endpoint(buf, ep);
         }
         RegCloseKey(hKey);
-    }
-}
-
-void DrawHorizontalGradient(HDC hdc, const RECT &rc, COLORREF c1, COLORREF c2) {
-    int h = rc.bottom - rc.top;
-    if (h <= 0) return;
-    for (int y = 0; y < h; ++y) {
-        int r = GetRValue(c1) + (GetRValue(c2) - GetRValue(c1)) * y / h;
-        int g = GetGValue(c1) + (GetGValue(c2) - GetGValue(c1)) * y / h;
-        int b = GetBValue(c1) + (GetBValue(c2) - GetBValue(c1)) * y / h;
-        HPEN pen = CreatePen(PS_SOLID, 1, RGB(r, g, b));
-        HPEN old = static_cast<HPEN>(SelectObject(hdc, pen));
-        MoveToEx(hdc, rc.left, rc.top + y, NULL);
-        LineTo(hdc, rc.right, rc.top + y);
-        SelectObject(hdc, old);
-        DeleteObject(pen);
-    }
-}
-
-void DrawStatusPip(HDC hdc, int cx, int cy, int r, COLORREF fill) {
-    HBRUSH br = CreateSolidBrush(fill);
-    HPEN pen = CreatePen(PS_SOLID, 1, RGB(40, 60, 80));
-    HBRUSH ob = static_cast<HBRUSH>(SelectObject(hdc, br));
-    HPEN op = static_cast<HPEN>(SelectObject(hdc, pen));
-    Ellipse(hdc, cx - r, cy - r, cx + r, cy + r);
-    SelectObject(hdc, ob);
-    SelectObject(hdc, op);
-    DeleteObject(br);
-    DeleteObject(pen);
-}
-
-void UpdateStatusBar(HWND hwnd) {
-    HWND hStatus = GetDlgItem(hwnd, kIdcStatusBar);
-    if (!hStatus) return;
-    std::string st = (g_module.localStatus == msn::com::MISTATUS_OFFLINE)
-        ? "Not Signed In"
-        : ("Signed In (" + std::string(msn::com::mistatus_to_msnp8_code(g_module.localStatus)) + ")");
-    std::string text = st + " | " + g_module.dispatchEndpoint.host + ":" +
-                       std::to_string(g_module.dispatchEndpoint.port);
-    SendMessageA(hStatus, SB_SETTEXTA, 0, reinterpret_cast<LPARAM>(text.c_str()));
-}
-
-void RefreshBuddyListView(HWND hwnd) {
-    HWND hList = GetDlgItem(hwnd, kIdcBuddyList);
-    if (!hList) return;
-    ListView_DeleteAllItems(hList);
-    int idx = 0;
-    auto insertRow = [&](const std::string &label) {
-        LVITEMA item{};
-        item.mask = LVIF_TEXT;
-        item.iItem = idx++;
-        item.pszText = const_cast<LPSTR>(label.c_str());
-        ListView_InsertItem(hList, &item);
-    };
-    auto online = g_module.bl.forward_list_online();
-    auto offline = g_module.bl.forward_list_offline();
-
-    insertRow("Online (" + std::to_string(online.size()) + ")");
-    for (const auto &b : online) {
-        std::string badge = (b.status == "NLN") ? "Online"
-                          : (b.status == "BSY") ? "Busy"
-                          : (b.status == "AWY") ? "Away" : b.status;
-        insertRow("   * " + b.friendlyName + " (" + badge + ")");
-    }
-    insertRow("Offline (" + std::to_string(offline.size()) + ")");
-    for (const auto &b : offline) {
-        insertRow("   o " + b.friendlyName + " <" + b.passport + ">");
     }
 }
 
@@ -293,6 +224,7 @@ void RunLiveLoopbackDemo() {
 }
 
 LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg==WM_LBUTTONUP) { DestroyWindow(hwnd); return 0; }
     if (msg == WM_PAINT) {
         PAINTSTRUCT ps{};
         HDC hdc = BeginPaint(hwnd, &ps);
@@ -300,9 +232,9 @@ LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         GetClientRect(hwnd, &rc);
 
         // Classic MSN 5.0 pale blue-white toast card
-        DrawHorizontalGradient(hdc, rc, RGB(236, 245, 255), RGB(204, 224, 248));
+        messenger::gradient(hdc, rc, RGB(236, 245, 255), RGB(204, 224, 248));
         RECT bar{0, 0, rc.right, 22};
-        DrawHorizontalGradient(hdc, bar, RGB(46, 108, 178), RGB(82, 146, 214));
+        messenger::gradient(hdc, bar, RGB(46, 108, 178), RGB(82, 146, 214));
 
         HFONT hFont = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
         HFONT oldF = static_cast<HFONT>(SelectObject(hdc, hFont));
@@ -311,7 +243,8 @@ LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         RECT barTxt{8, 2, rc.right - 8, 20};
         DrawTextA(hdc, "MSN Messenger", -1, &barTxt, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
-        DrawStatusPip(hdc, 24, 52, 8, RGB(46, 184, 74));
+        messenger::label(hdc,{rc.right-18,0,rc.right-2,22},"x",messenger::white);
+        messenger::buddy(hdc,6,32,34,messenger::Online);
         SetTextColor(hdc, RGB(18, 42, 84));
         RECT body{42, 32, rc.right - 10, rc.bottom - 10};
         DrawTextA(hdc, "Darkahn (Andrei)\nhas just signed in.", -1, &body, DT_LEFT | DT_WORDBREAK);
@@ -348,41 +281,53 @@ LRESULT CALLBACK SignOnDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 HWND h = CreateWindowExA(0, "STATIC", t, WS_CHILD | WS_VISIBLE, x, y, w, 18, hwnd, NULL, g_module.hInstance, NULL);
                 SendMessageA(h, WM_SETFONT, reinterpret_cast<WPARAM>(hFont), TRUE);
             };
-            mkLbl("Sign in to .NET Messenger Service / Escargot:", 16, 14, 300);
-            mkLbl("E-mail address:", 16, 46, 100);
-            mkLbl("Password:",       16, 78, 100);
-            mkLbl("MSNP8 Server:",   16, 110, 100);
-
-            HWND hE = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", g_module.myEmail.c_str(),
-                                      WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 120, 42, 212, 22,
-                                      hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdcSignEmail)), g_module.hInstance, NULL);
-            HWND hP = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "************",
-                                      WS_CHILD | WS_VISIBLE | ES_PASSWORD | ES_AUTOHSCROLL, 120, 74, 212, 22,
-                                      hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdcSignPass)), g_module.hInstance, NULL);
-            std::string epStr = g_module.dispatchEndpoint.host + ":" + std::to_string(g_module.dispatchEndpoint.port);
-            HWND hS = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", epStr.c_str(),
-                                      WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 120, 106, 212, 22,
-                                      hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdcSignServer)), g_module.hInstance, NULL);
-            HWND hChk = CreateWindowExA(0, "BUTTON", "Sign me in automatically (TLS 1.2/1.3 WinHTTP)",
-                                        WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX, 16, 140, 316, 20,
-                                        hwnd, NULL, g_module.hInstance, NULL);
-            HWND hOk = CreateWindowExA(0, "BUTTON", "OK", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
-                                       174, 174, 76, 25, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdcSignOk)), g_module.hInstance, NULL);
-            HWND hCan = CreateWindowExA(0, "BUTTON", "Cancel", WS_CHILD | WS_VISIBLE,
-                                        256, 174, 76, 25, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdcSignCancel)), g_module.hInstance, NULL);
-            for (HWND h : {hE, hP, hS, hChk, hOk, hCan}) {
-                SendMessageA(h, WM_SETFONT, reinterpret_cast<WPARAM>(hFont), TRUE);
-            }
-            SendMessageA(hChk, BM_SETCHECK, BST_CHECKED, 0);
+            // Layout from dialog 201. This local settings stub never asks for a real password.
+            HWND label=CreateWindowExA(0,"STATIC","Sign-in name:",WS_CHILD|WS_VISIBLE|SS_RIGHT,7,15,118,18,hwnd,nullptr,g_module.hInstance,nullptr);
+            HWND passLabel=CreateWindowExA(0,"STATIC","Password:",WS_CHILD|WS_VISIBLE|SS_RIGHT,7,96,118,18,hwnd,nullptr,g_module.hInstance,nullptr);
+            mkLbl("Examples:",67,43,62);
+            mkLbl("name_123@hotmail.com",131,43,161);
+            mkLbl("name@msn.com",131,59,160);
+            mkLbl("Local settings only",302,15,116);
+            auto input=[&](int control,int y,const char *text,DWORD flags) {
+                return CreateWindowExA(WS_EX_CLIENTEDGE,"EDIT",text,WS_CHILD|WS_TABSTOP|WS_VISIBLE|ES_AUTOHSCROLL|flags,
+                                       130,y,165,22,hwnd,messenger::id(control),g_module.hInstance,nullptr);
+            };
+            auto email=input(kIdcSignEmail,12,g_module.myEmail.c_str(),ES_READONLY);
+            auto pass=input(kIdcSignPass,92,"",WS_DISABLED);
+            auto remember=messenger::child(hwnd,3010,"BUTTON","Remember my name and password on this computer",WS_DISABLED|BS_CHECKBOX);
+            MoveWindow(remember,11,124,385,18,TRUE);
+            auto line=messenger::child(hwnd,3011,"STATIC","",SS_ETCHEDHORZ);
+            MoveWindow(line,10,151,396,2,TRUE);
+            auto server=messenger::child(hwnd,3012,"BUTTON","&Server...",WS_TABSTOP);
+            MoveWindow(server,10,165,111,24,TRUE);
+            auto ok=messenger::child(hwnd,kIdcSignOk,"BUTTON","OK",WS_TABSTOP|BS_DEFPUSHBUTTON);
+            MoveWindow(ok,247,165,76,24,TRUE);
+            auto cancel=messenger::child(hwnd,kIdcSignCancel,"BUTTON","Cancel",WS_TABSTOP);
+            MoveWindow(cancel,329,165,76,24,TRUE);
+            auto endpoint=g_module.dispatchEndpoint.host+":"+std::to_string(g_module.dispatchEndpoint.port);
+            auto host=input(kIdcSignServer,201,endpoint.c_str(),0);
+            auto hostLabel=messenger::child(hwnd,3013,"STATIC","Server:",SS_RIGHT);
+            MoveWindow(hostLabel,7,204,118,18,TRUE);
+            for (auto h : {label,passLabel,email,pass,host}) SendMessage(h,WM_SETFONT,reinterpret_cast<WPARAM>(hFont),TRUE);
+            ShowWindow(host,SW_HIDE); ShowWindow(hostLabel,SW_HIDE);
+            SetFocus(ok);
             return 0;
         }
         case WM_COMMAND:
+            if (LOWORD(wParam)==3012) {
+                bool expand=!IsWindowVisible(GetDlgItem(hwnd,kIdcSignServer));
+                RECT frame{},client{}; GetWindowRect(hwnd,&frame); GetClientRect(hwnd,&client);
+                SetWindowPos(hwnd,nullptr,0,0,frame.right-frame.left,
+                             frame.bottom-frame.top-client.bottom+(expand ? 235 : 201),SWP_NOMOVE|SWP_NOZORDER);
+                for (int n : {3013,kIdcSignServer}) ShowWindow(GetDlgItem(hwnd,n),expand ? SW_SHOW : SW_HIDE);
+                SetFocus(GetDlgItem(hwnd,expand ? kIdcSignServer : 3012));
+                return 0;
+            }
             if (LOWORD(wParam) == kIdcSignOk) {
                 char srvBuf[256] = {0};
                 GetDlgItemTextA(hwnd, kIdcSignServer, srvBuf, sizeof(srvBuf));
                 msn::msnp8::parse_endpoint(srvBuf, g_module.dispatchEndpoint);
                 DestroyWindow(hwnd);
-                if (g_module.hwndMain) UpdateStatusBar(g_module.hwndMain);
                 return 0;
             }
             if (LOWORD(wParam) == kIdcSignCancel) {
@@ -397,109 +342,16 @@ LRESULT CALLBACK SignOnDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
 }
 
 void ShowSignOnWindow(int x, int y) {
+    if (IsWindow(g_module.hwndSignOn)) {
+        SetForegroundWindow(g_module.hwndSignOn);
+        return;
+    }
     g_module.hwndSignOn = CreateWindowExA(
-        WS_EX_DLGMODALFRAME, kSignOnWndClass, "Sign In - MSN Messenger 5.0",
+        WS_EX_DLGMODALFRAME, kSignOnWndClass, "Sign in to .NET Messenger Service",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_VISIBLE,
-        x, y, 356, 244,
+        x, y, 431, 235,
         g_module.hwndMain, NULL, g_module.hInstance, NULL);
     if (g_module.hwndSignOn) UpdateWindow(g_module.hwndSignOn);
-}
-
-LRESULT CALLBACK CIMesgWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    switch (msg) {
-        case WM_CREATE: {
-            HFONT hFont = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-
-            auto mkBarBtn = [&](const char *txt, int x, int w) {
-                HWND b = CreateWindowExA(0, "BUTTON", txt, WS_CHILD | WS_VISIBLE,
-                                         x, 8, w, 24, hwnd, NULL, g_module.hInstance, NULL);
-                SendMessageA(b, WM_SETFONT, reinterpret_cast<WPARAM>(hFont), TRUE);
-            };
-            mkBarBtn("Invite", 10, 56);
-            mkBarBtn("Send a File", 72, 84);
-            mkBarBtn("Whiteboard (T.120)", 162, 122);
-            mkBarBtn("Block", 290, 56);
-
-            HWND hTo = CreateWindowExA(0, "STATIC", "To: Darkahn (Andrei) <andrei@escargot.chat>",
-                                       WS_CHILD | WS_VISIBLE, 12, 40, 420, 18, hwnd, NULL, g_module.hInstance, NULL);
-            SendMessageA(hTo, WM_SETFONT, reinterpret_cast<WPARAM>(hFont), TRUE);
-
-            HWND hHist = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "",
-                                         WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY,
-                                         10, 62, 424, 178, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdcImHistory)),
-                                         g_module.hInstance, NULL);
-            HWND hInp = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", "",
-                                        WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL,
-                                        10, 248, 344, 52, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdcImInput)),
-                                        g_module.hInstance, NULL);
-            HWND hSend = CreateWindowExA(0, "BUTTON", "&Send",
-                                         WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
-                                         360, 248, 74, 52, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdcImSend)),
-                                         g_module.hInstance, NULL);
-            HWND hTyp = CreateWindowExA(0, STATUSCLASSNAMEA, "Darkahn (Andrei) is typing a message...  |  MSNP8 Switchboard",
-                                        WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP,
-                                        0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdcImTyping)),
-                                        g_module.hInstance, NULL);
-            for (HWND h : {hHist, hInp, hSend, hTyp}) {
-                SendMessageA(h, WM_SETFONT, reinterpret_cast<WPARAM>(hFont), TRUE);
-            }
-
-            std::string body;
-            for (const auto &line : g_module.imTranscript) {
-                body += line + "\r\n\r\n";
-            }
-            if (body.empty()) {
-                body = "Never give out your password or credit card number in an instant message conversation.\r\n\r\n";
-            }
-            SetWindowTextA(hHist, body.c_str());
-            return 0;
-        }
-        case WM_SIZE: {
-            HWND hTyp = GetDlgItem(hwnd, kIdcImTyping);
-            if (hTyp) SendMessageA(hTyp, WM_SIZE, 0, 0);
-            return 0;
-        }
-        case WM_PAINT: {
-            PAINTSTRUCT ps{};
-            HDC hdc = BeginPaint(hwnd, &ps);
-            RECT cr{};
-            GetClientRect(hwnd, &cr);
-            RECT top{0, 0, cr.right, 38};
-            DrawHorizontalGradient(hdc, top, RGB(214, 232, 250), RGB(176, 206, 238));
-            EndPaint(hwnd, &ps);
-            return 0;
-        }
-        case WM_COMMAND:
-            if (LOWORD(wParam) == kIdcImSend) {
-                char buf[512] = {0};
-                GetDlgItemTextA(hwnd, kIdcImInput, buf, sizeof(buf));
-                if (buf[0] != '\0') {
-                    HWND hHist = GetDlgItem(hwnd, kIdcImHistory);
-                    int len = GetWindowTextLengthA(hHist);
-                    SendMessageA(hHist, EM_SETSEL, len, len);
-                    std::string line = g_module.myFriendly + " says:\r\n  " + buf + "\r\n\r\n";
-                    SendMessageA(hHist, EM_REPLACESEL, FALSE, reinterpret_cast<LPARAM>(line.c_str()));
-                    SetDlgItemTextA(hwnd, kIdcImInput, "");
-                }
-                return 0;
-            }
-            break;
-        default:
-            return DefWindowProcA(hwnd, msg, wParam, lParam);
-    }
-    return DefWindowProcA(hwnd, msg, wParam, lParam);
-}
-
-void OpenConversationWindow(const std::string &title, int x, int y) {
-    g_module.hwndIm = CreateWindowExA(
-        0, kImWndClass, (title + " - Conversation").c_str(),
-        WS_OVERLAPPEDWINDOW & ~WS_MAXIMIZEBOX,
-        x, y, 456, 380,
-        NULL, NULL, g_module.hInstance, NULL);
-    if (g_module.hwndIm) {
-        ShowWindow(g_module.hwndIm, SW_SHOW);
-        UpdateWindow(g_module.hwndIm);
-    }
 }
 
 HMENU BuildMainMenu() {
@@ -518,137 +370,71 @@ HMENU BuildMainMenu() {
 
     HMENU hAct = CreatePopupMenu();
     AppendMenuA(hAct, MF_STRING, kIdmActionSendIm, "&Send an Instant Message...");
-    AppendMenuA(hAct, MF_STRING, kIdmActionAdd,    "&Add a Contact...");
+    AppendMenuA(hAct, MF_GRAYED, kIdmActionAdd,    "&Add a Contact...");
 
     HMENU hHelp = CreatePopupMenu();
     AppendMenuA(hHelp, MF_STRING, kIdmHelpAbout, "&About MSN Messenger...");
 
     AppendMenuA(hRoot, MF_POPUP, reinterpret_cast<UINT_PTR>(hFile),   "&File");
-    AppendMenuA(hRoot, MF_POPUP, reinterpret_cast<UINT_PTR>(hStatus), "&Status");
+    AppendMenuA(hFile, MF_POPUP, reinterpret_cast<UINT_PTR>(hStatus), "&My Status");
     AppendMenuA(hRoot, MF_POPUP, reinterpret_cast<UINT_PTR>(hAct),    "&Actions");
+    messenger::menuItem(hRoot, "&Tools", kIdmFileSignIn, "&Options...");
     AppendMenuA(hRoot, MF_POPUP, reinterpret_cast<UINT_PTR>(hHelp),   "&Help");
     return hRoot;
 }
 
+void OpenChat(const messenger::Contact &contact) {
+    g_module.hwndIm=messenger::openChat(kImWndClass,contact,g_module.myFriendly,g_module.imTranscript);
+}
+
 LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    using namespace messenger;
     switch (msg) {
         case WM_CREATE: {
-            HFONT hFont = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-            HWND hList = CreateWindowExA(
-                WS_EX_CLIENTEDGE, WC_LISTVIEWA, "",
-                WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL,
-                8, kHeaderHeight, 286, 260, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdcBuddyList)),
-                g_module.hInstance, NULL);
-            if (hList) {
-                SendMessageA(hList, WM_SETFONT, reinterpret_cast<WPARAM>(hFont), TRUE);
-                LVCOLUMNA col{};
-                col.mask = LVCF_WIDTH;
-                col.cx = 274;
-                ListView_InsertColumn(hList, 0, &col);
-            }
-            HWND hStatus = CreateWindowExA(
-                0, STATUSCLASSNAMEA, "",
-                WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP,
-                0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kIdcStatusBar)),
-                g_module.hInstance, NULL);
-            SendMessageA(hStatus, WM_SETFONT, reinterpret_cast<WPARAM>(hFont), TRUE);
-
-            if (g_module.demoMode) {
+            contacts.create(hwnd,kIdcBuddyList);
+            if (preview) {
+                contacts.people=sampleContacts();
+                g_module.imTranscript=previewTranscript();
+                g_module.localStatus=msn::com::MISTATUS_ONLINE;
+            } else if (g_module.demoMode) {
                 RunLiveLoopbackDemo();
+                for (const auto &b : g_module.bl.forward_list_online())
+                    contacts.people.push_back({b.friendlyName,b.passport,b.status=="BSY" ? Busy : b.status=="AWY" ? Away : Online});
+                for (const auto &b : g_module.bl.forward_list_offline())
+                    contacts.people.push_back({b.friendlyName,b.passport,Offline});
             }
-            UpdateStatusBar(hwnd);
-            RefreshBuddyListView(hwnd);
+            contacts.populate();
             return 0;
         }
-        case WM_SIZE: {
-            HWND hStatus = GetDlgItem(hwnd, kIdcStatusBar);
-            HWND hList   = GetDlgItem(hwnd, kIdcBuddyList);
-            int statusH = 20;
-            if (hStatus) {
-                SendMessageA(hStatus, WM_SIZE, 0, 0);
-                RECT sr{}; GetWindowRect(hStatus, &sr);
-                statusH = sr.bottom - sr.top;
-            }
-            if (hList) {
-                RECT cr{}; GetClientRect(hwnd, &cr);
-                int listH = cr.bottom - statusH - kHeaderHeight - kTaskPaneHeight - 6;
-                if (listH < 60) listH = 60;
-                MoveWindow(hList, 8, kHeaderHeight, cr.right - 16, listH, TRUE);
-                ListView_SetColumnWidth(hList, 0, cr.right - 22);
-            }
-            InvalidateRect(hwnd, NULL, TRUE);
+        case WM_GETMINMAXINFO:
+            reinterpret_cast<MINMAXINFO *>(lParam)->ptMinTrackSize={230,268};
             return 0;
-        }
+        case WM_SIZE:
+            if (wParam!=SIZE_MINIMIZED) contacts.layout(LOWORD(lParam),HIWORD(lParam));
+            InvalidateRect(hwnd,nullptr,TRUE);
+            return 0;
         case WM_PAINT: {
-            PAINTSTRUCT ps{};
-            HDC hdc = BeginPaint(hwnd, &ps);
-            RECT cr{};
-            GetClientRect(hwnd, &cr);
-
-            // Top classic steel-blue gradient header (CMSBLWindow)
-            RECT hdr{0, 0, cr.right, kHeaderHeight - 2};
-            DrawHorizontalGradient(hdc, hdr, RGB(218, 234, 250), RGB(168, 200, 236));
-            DrawEdge(hdc, &hdr, EDGE_ETCHED, BF_BOTTOM);
-
-            HFONT hFont = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-            HFONT oldF = static_cast<HFONT>(SelectObject(hdc, hFont));
-            SetBkMode(hdc, TRANSPARENT);
-
-            COLORREF pipCol = (g_module.localStatus == msn::com::MISTATUS_ONLINE) ? RGB(42, 184, 72)
-                            : (g_module.localStatus == msn::com::MISTATUS_BUSY)   ? RGB(212, 52, 52)
-                            : (g_module.localStatus == msn::com::MISTATUS_AWAY)   ? RGB(230, 168, 36)
-                            : RGB(132, 144, 160);
-            DrawStatusPip(hdc, 24, 24, 9, pipCol);
-
-            SetTextColor(hdc, RGB(14, 42, 92));
-            std::string statusLabel = (g_module.localStatus == msn::com::MISTATUS_ONLINE)    ? "Online"
-                                    : (g_module.localStatus == msn::com::MISTATUS_BUSY)      ? "Busy"
-                                    : (g_module.localStatus == msn::com::MISTATUS_AWAY)      ? "Away"
-                                    : (g_module.localStatus == msn::com::MISTATUS_INVISIBLE) ? "Appear Offline"
-                                    : "Not Signed In";
-            std::string titleLine = g_module.myFriendly + " (" + statusLabel + ")";
-            TextOutA(hdc, 42, 12, titleLine.c_str(), static_cast<int>(titleLine.size()));
-
-            SetTextColor(hdc, RGB(34, 74, 132));
-            TextOutA(hdc, 42, 30, g_module.myEmail.c_str(), static_cast<int>(g_module.myEmail.size()));
-
-            // Hotmail / Mail line item (CMailLineItem)
-            RECT mailStrip{8, 52, cr.right - 8, 74};
-            HBRUSH mb = CreateSolidBrush(RGB(240, 246, 255));
-            FillRect(hdc, &mailStrip, mb);
-            DeleteObject(mb);
-            DrawEdge(hdc, &mailStrip, EDGE_SUNKEN, BF_RECT);
-            TextOutA(hdc, 16, 56, "E-mail: 1 new message  |  MSNP8 Ready", 37);
-
-            // Bottom "I want to..." Task Pane (CMainTaskList / CTLE*)
-            HWND hSt = GetDlgItem(hwnd, kIdcStatusBar);
-            int stH = 22;
-            if (hSt) { RECT sr{}; GetWindowRect(hSt, &sr); stH = sr.bottom - sr.top; }
-            int taskTop = cr.bottom - stH - kTaskPaneHeight;
-            RECT taskRc{8, taskTop, cr.right - 8, cr.bottom - stH - 4};
-            DrawHorizontalGradient(hdc, taskRc, RGB(234, 242, 252), RGB(210, 226, 246));
-            DrawEdge(hdc, &taskRc, EDGE_ETCHED, BF_RECT);
-
-            SetTextColor(hdc, RGB(20, 56, 118));
-            TextOutA(hdc, 18, taskTop + 8,  "I want to...", 12);
-            SetTextColor(hdc, RGB(0, 82, 172));
-            TextOutA(hdc, 24, taskTop + 28, "> Add a Contact", 15);
-            TextOutA(hdc, 24, taskTop + 46, "> Send an Instant Message", 25);
-            TextOutA(hdc, 24, taskTop + 64, "> Send a File or Photo (MSNFTP)", 31);
-            TextOutA(hdc, 24, taskTop + 82, "> Start NetMeeting Whiteboard (T.120)", 37);
-
-            SelectObject(hdc, oldF);
-            EndPaint(hwnd, &ps);
+            PAINTSTRUCT ps{}; RECT r{}; GetClientRect(hwnd,&r);
+            HDC dc=BeginPaint(hwnd,&ps);
+            using namespace msn::com;
+            auto state=g_module.localStatus;
+            Presence p=state==MISTATUS_ONLINE ? Online : state==MISTATUS_BUSY ? Busy :
+                state==MISTATUS_AWAY ? Away : Offline;
+            std::string title=state==MISTATUS_INVISIBLE ? "Appear Offline" :
+                p==Online ? "Online" : p==Busy ? "Busy" : p==Away ? "Away" : "Not Signed In";
+            contacts.paint(dc,r.right,r.bottom,g_module.myFriendly,title,p);
+            EndPaint(hwnd,&ps);
             return 0;
         }
-        case WM_NOTIFY: {
-            auto *hdr = reinterpret_cast<NMHDR *>(lParam);
-            if (hdr && hdr->idFrom == kIdcBuddyList && hdr->code == NM_DBLCLK) {
-                OpenConversationWindow("Darkahn (Andrei)", 350, 32);
-                return 0;
+        case WM_LBUTTONUP:
+            if (HIWORD(lParam)<42) {
+                RECT r{}; GetWindowRect(hwnd,&r);
+                auto status=GetSubMenu(GetSubMenu(GetMenu(hwnd),0),4);
+                TrackPopupMenu(status,TPM_LEFTALIGN,r.left+40,r.top+81,0,hwnd,nullptr);
             }
-            break;
-        }
+            return 0;
+        case WM_NOTIFY:
+            return contacts.notify(reinterpret_cast<NMHDR *>(lParam),OpenChat);
         case WM_COMMAND:
             switch (LOWORD(wParam)) {
                 case kIdmFileSignIn:
@@ -660,31 +446,28 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 case kIdmFileSignOut:
                     g_module.mnsNet.sign_out();
                     g_module.localStatus = msn::com::MISTATUS_OFFLINE;
-                    UpdateStatusBar(hwnd);
                     InvalidateRect(hwnd, NULL, TRUE);
                     return 0;
                 case kIdmStatusOnline:
                     g_module.localStatus = msn::com::MISTATUS_ONLINE;
-                    UpdateStatusBar(hwnd);
                     InvalidateRect(hwnd, NULL, TRUE);
                     return 0;
                 case kIdmStatusBusy:
                     g_module.localStatus = msn::com::MISTATUS_BUSY;
-                    UpdateStatusBar(hwnd);
                     InvalidateRect(hwnd, NULL, TRUE);
                     return 0;
                 case kIdmStatusAway:
                     g_module.localStatus = msn::com::MISTATUS_AWAY;
-                    UpdateStatusBar(hwnd);
                     InvalidateRect(hwnd, NULL, TRUE);
                     return 0;
                 case kIdmStatusHidden:
                     g_module.localStatus = msn::com::MISTATUS_INVISIBLE;
-                    UpdateStatusBar(hwnd);
                     InvalidateRect(hwnd, NULL, TRUE);
                     return 0;
                 case kIdmActionSendIm:
-                    OpenConversationWindow("Darkahn (Andrei)", 350, 32);
+                    if (auto c=contacts.selected(TreeView_GetSelection(contacts.tree))) OpenChat(*c);
+                    else if (!contacts.people.empty()) OpenChat(contacts.people.front());
+                    else ShowSignOnWindow(340, 80);
                     return 0;
                 case kIdmHelpAbout:
                     MessageBoxA(hwnd, "MSN Messenger 5.0 (5.0.0540) Clean-Room Decomp\nEscargot MSNP8 + WinHTTP TLS 1.2/1.3", "About MSN Messenger", MB_OK | MB_ICONINFORMATION);
@@ -692,6 +475,7 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             }
             break;
         case WM_DESTROY:
+            contacts.destroy();
             g_module.mnsNet.sign_out();
             PostQuitMessage(0);
             return 0;
@@ -705,16 +489,18 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
 
 int WINAPI WinMain(HINSTANCE hInstance,
                    HINSTANCE /*hPrevInstance*/,
-                   LPSTR lpCmdLine,
+                   LPSTR,
                    int nCmdShow) {
     g_module.hInstance = hInstance;
-    if (lpCmdLine) {
-        if (std::strstr(lpCmdLine, "--demo") != nullptr)   g_module.demoMode = true;
-        if (std::strstr(lpCmdLine, "--signon") != nullptr) g_module.openSignOn = true;
-    }
+    const messenger::Options options;
+    bool loaded=messenger::artwork.load(options.artwork);
+    if (options.check) return loaded ? 0 : 1;
+    preview=options.preview;
+    g_module.demoMode=options.demo;
+    g_module.openSignOn=options.signon;
     LoadDispatchEndpoint(g_module.dispatchEndpoint);
 
-    INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES};
+    INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_TREEVIEW_CLASSES | ICC_BAR_CLASSES};
     InitCommonControlsEx(&icc);
 
     WSADATA wsa{};
@@ -722,6 +508,7 @@ int WINAPI WinMain(HINSTANCE hInstance,
 
     WNDCLASSEXA wc{};
     wc.cbSize        = sizeof(wc);
+    wc.hIconSm       = messenger::windowIcon();
     wc.lpfnWndProc   = CMSBLWindowProc;
     wc.hInstance     = hInstance;
     wc.hCursor       = LoadCursorA(NULL, IDC_ARROW);
@@ -730,7 +517,7 @@ int WINAPI WinMain(HINSTANCE hInstance,
     RegisterClassExA(&wc);
 
     WNDCLASSEXA wcIm = wc;
-    wcIm.lpfnWndProc   = CIMesgWndProc;
+    wcIm.lpfnWndProc   = messenger::Conversation::proc;
     wcIm.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
     wcIm.lpszClassName = kImWndClass;
     RegisterClassExA(&wcIm);
@@ -749,18 +536,18 @@ int WINAPI WinMain(HINSTANCE hInstance,
     g_module.hwndMain = CreateWindowExA(
         0,
         kMainWndClass,
-        "MSN Messenger 5.0 (Decomp)",
-        WS_OVERLAPPEDWINDOW & ~WS_MAXIMIZEBOX,
-        28, 24, 316, 540,
+        "MSN Messenger",
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        25, 18, 248, 536,
         NULL, BuildMainMenu(), hInstance, NULL);
 
     if (g_module.hwndMain) {
         ShowWindow(g_module.hwndMain, nCmdShow);
         UpdateWindow(g_module.hwndMain);
 
-        if (g_module.demoMode) {
-            OpenConversationWindow("Darkahn (Andrei)", 368, 28);
-            ShowSignInToast(596, 446);
+        if (g_module.demoMode || preview) {
+            if (!contacts.people.empty()) OpenChat(contacts.people.front());
+            ShowSignInToast(600, 466);
         }
         if (g_module.openSignOn) {
             ShowSignOnWindow(372, 120);
@@ -768,6 +555,16 @@ int WINAPI WinMain(HINSTANCE hInstance,
 
         MSG msg{};
         while (GetMessageA(&msg, NULL, 0, 0) > 0) {
+            if (IsWindow(g_module.hwndSignOn) && IsChild(g_module.hwndSignOn,msg.hwnd) && msg.message==WM_KEYDOWN) {
+                if (msg.wParam==VK_ESCAPE) { DestroyWindow(g_module.hwndSignOn); continue; }
+                if (msg.wParam==VK_RETURN) {
+                    int button=GetDlgCtrlID(msg.hwnd);
+                    if (button!=3012 && button!=kIdcSignCancel) button=kIdcSignOk;
+                    SendMessage(g_module.hwndSignOn,WM_COMMAND,button,0);
+                    continue;
+                }
+                if (IsDialogMessage(g_module.hwndSignOn,&msg)) continue;
+            }
             TranslateMessage(&msg);
             DispatchMessageA(&msg);
         }
