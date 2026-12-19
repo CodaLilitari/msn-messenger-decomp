@@ -1,5 +1,9 @@
 # Contributing to `msn-messenger-decomp`
 
+## Standing GUI parity requirement
+
+Every desktop change must move the client toward the documented appearance and behavior of its exact original release. Follow the [GUI acceptance criteria](AGENTS.md) for layout, input, artwork and runtime evidence. Keep original media optional and local. Users must be able to choose their own files in a first-run window, use built-in artwork and change that choice later without a script.
+
 ## Clean-Room & Asset Policy
 1. **Never commit original Microsoft binaries, MSI installers, `.wav` sounds, `.gif`/`.png` artwork, or copyrighted localized strings from `msgslang.dll`.**
 2. Keep local reference installers strictly inside `reference/` and generated JSON dumps inside `analysis/` (both are covered by `.gitignore`).
