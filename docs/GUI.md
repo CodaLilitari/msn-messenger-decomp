@@ -19,7 +19,22 @@ After the Win32 build, run any of the following from the build directory.
 
 Expand or collapse contact groups with their tree controls. Double-click a person or use Enter to open that conversation. Type into the Windows Live search box to filter the local roster by name or address. Enter opens a match. The compose field accepts Shift+Enter for a line break and Enter to append a local message. The smiley inserts text, the font menu changes input weight and the nudge button adds a transcript event from 7.5 onward. No contact is notified.
 
-## Current desktop captures
+## Change your status and organize contacts
+
+Click the status line beside your picture or use **File → My Status** in MSN Messenger and **File → Status** in Windows Live. The same checked menu opens either way. The display changes locally until the program exits. In 2009 the colored border on your picture also changes in open conversations.
+
+| Versions | Status choices | Contact sorting |
+| --- | --- | --- |
+| 5.0 | Online, Busy, Be Right Back, Away, On The Phone, Out To Lunch, Appear Offline | Tools → Sort Contacts By |
+| 6.2 and 7.5 | Same seven choices as 5.0 | Contacts → Sort Contacts By |
+| 8.5 | Seven choices with In a call in place of On The Phone | Contacts → Sort contacts by |
+| 2009 | Available, Busy, Away, Appear offline | Retains Favorites, Groups and Other Contacts |
+
+Choose **Groups** to see Friends and Work in the sample roster. Check **Group Offline Contacts Together** to collect offline members under one heading. Switch back with **Online / Offline** in MSN or **Status** in 8.5. Filtering in 8.5 follows the selected grouping. The 5.0 loopback display uses the first known group per contact. Group editing, synchronization and broadcasting presence are outside this local view.
+
+The command order and names follow the English msgslang.dll menu resources 200 and 223 for the five versions below. The [status menu](../src/client/status_menu.h) accounts for the change of command 40169 from Be Right Back to Away in 2009. The [contact list](../src/client/contact_view.h) uses the two sorting modes from menu 200 in releases through 8.5.
+
+## Desktop captures
 
 These are the clean builds running at 96 DPI under Wine 10. They use the built-in pictures and local conversation data.
 
@@ -81,6 +96,10 @@ The 6.2 and 7.5 chat toolbar positions follow their respective UIFILE 920 image 
 The original installation remains the user's own local reference. Keep original files, images and captures showing them out of the project and distributions.
 
 ## Verification
+
+The menu tests used the five x86 previews in a 934 × 660 Wine virtual desktop under Xvfb, with the default 96-DPI profile and the clients' Tahoma and Segoe UI font requests. Font substitution can affect text widths. Clicking the profile and using the menu keys produced seven distinct header renderings in each of the first four versions and four in 2009. Returning to the default restored the initial header pixels. In 2009 the open conversation frame changed and returned to its initial appearance with built-in and matching local artwork.
+
+All four sortable previews switched to groups, combined offline members and returned to the original status grouping. The 8.5 search field opened Wren's conversation with Enter while grouped. In 7.5, the matching artwork also passed the grouping check and a maximize, change to On The Phone, restore and return to Online sequence. These checks used local sample contacts. They do not establish live presence, complete menu coverage or pixel identity with retail clients.
 
 All five programs release decoded images and shut down GDI+ before returning from WinMain. The first-run and Help dialogs were exercised separately in an isolated Wine profile for all five versions. In 7.5 and 2009, saving a matching local file and relaunching changed the rendered toolbar or user tile and banner. The 2009 group view also changed the picture. Pixel checks of these areas returned to baseline with `--built-in`. The tests used the path text box and never opened a native file picker.
 

@@ -110,7 +110,7 @@ struct Conversation {
             }
             photo(dc,x,scene ? 42 : live ? 49 : 58,104,false,recipient.state,recipient.address.empty());
             int mine=era==62 ? 62 : 98;
-            photo(dc,x+(104-mine)/2,height-32-mine,mine,true,Online);
+            photo(dc,x+(104-mine)/2,height-32-mine,mine,true,statusMenu.badge);
             arrow(dc,x+95,height-26);
         }
         shape(dc,{left,top,right,bar-6},white,edge);

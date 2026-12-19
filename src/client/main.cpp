@@ -43,10 +43,6 @@ constexpr int kIdcSignCancel = 3005;
 constexpr UINT kIdmFileSignIn    = 40001;
 constexpr UINT kIdmFileSignOut   = 40002;
 constexpr UINT kIdmFileExit      = 40003;
-constexpr UINT kIdmStatusOnline  = 40101;
-constexpr UINT kIdmStatusBusy    = 40102;
-constexpr UINT kIdmStatusAway    = 40103;
-constexpr UINT kIdmStatusHidden  = 40104;
 constexpr UINT kIdmActionSendIm  = 40201;
 constexpr UINT kIdmActionAdd     = 40202;
 constexpr UINT kIdmHelpAbout     = 40301;
@@ -361,13 +357,13 @@ HMENU BuildMainMenu() {
     AppendMenuA(hFile, MF_STRING, kIdmFileSignIn, "S&ign In...");
     AppendMenuA(hFile, MF_STRING, kIdmFileSignOut, "Sign &Out");
     AppendMenuA(hFile, MF_SEPARATOR, 0, NULL);
+    messenger::statusMenu.appendTo(hFile);
+    AppendMenuA(hFile, MF_SEPARATOR, 0, NULL);
     AppendMenuA(hFile, MF_STRING, kIdmFileExit, "E&xit");
 
-    HMENU hStatus = CreatePopupMenu();
-    AppendMenuA(hStatus, MF_STRING, kIdmStatusOnline, "&Online");
-    AppendMenuA(hStatus, MF_STRING, kIdmStatusBusy,   "&Busy");
-    AppendMenuA(hStatus, MF_STRING, kIdmStatusAway,   "&Away");
-    AppendMenuA(hStatus, MF_STRING, kIdmStatusHidden, "Appear &Offline");
+    HMENU hTools = CreatePopupMenu();
+    contacts.appendSortMenu(hTools);
+    AppendMenuA(hTools,MF_STRING,kIdmFileSignIn,"&Options...");
 
     HMENU hAct = CreatePopupMenu();
     AppendMenuA(hAct, MF_STRING, kIdmActionSendIm, "&Send an Instant Message...");
@@ -378,9 +374,8 @@ HMENU BuildMainMenu() {
     AppendMenuA(hHelp, MF_STRING, kIdmHelpAbout, "&About MSN Messenger...");
 
     AppendMenuA(hRoot, MF_POPUP, reinterpret_cast<UINT_PTR>(hFile),   "&File");
-    AppendMenuA(hFile, MF_POPUP, reinterpret_cast<UINT_PTR>(hStatus), "&My Status");
     AppendMenuA(hRoot, MF_POPUP, reinterpret_cast<UINT_PTR>(hAct),    "&Actions");
-    messenger::menuItem(hRoot, "&Tools", kIdmFileSignIn, "&Options...");
+    AppendMenuA(hRoot, MF_POPUP, reinterpret_cast<UINT_PTR>(hTools), "&Tools");
     AppendMenuA(hRoot, MF_POPUP, reinterpret_cast<UINT_PTR>(hHelp),   "&Help");
     return hRoot;
 }
@@ -400,11 +395,20 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 g_module.localStatus=msn::com::MISTATUS_ONLINE;
             } else if (g_module.demoMode) {
                 RunLiveLoopbackDemo();
+                auto addBuddy=[](const msn::core::CBuddy &b,Presence p) {
+                    Contact c{b.friendlyName,b.passport,p};
+                    const auto &groups=g_module.bl.groups();
+                    for (auto id : b.groupIds) {
+                        auto it=groups.find(id);
+                        if (it!=groups.end()) { c.group=it->second.name; break; }
+                    }
+                    contacts.people.push_back(c);
+                };
                 for (const auto &b : g_module.bl.forward_list_online())
-                    contacts.people.push_back({b.friendlyName,b.passport,b.status=="BSY" ? Busy : b.status=="AWY" ? Away : Online});
-                for (const auto &b : g_module.bl.forward_list_offline())
-                    contacts.people.push_back({b.friendlyName,b.passport,Offline});
+                    addBuddy(b,b.status=="BSY" ? Busy : b.status=="AWY" ? Away : Online);
+                for (const auto &b : g_module.bl.forward_list_offline()) addBuddy(b,Offline);
             }
+            statusMenu.set(g_module.localStatus);
             contacts.populate();
             return 0;
         }
@@ -418,26 +422,21 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
         case WM_PAINT: {
             PAINTSTRUCT ps{}; RECT r{}; GetClientRect(hwnd,&r);
             HDC dc=BeginPaint(hwnd,&ps);
-            using namespace msn::com;
-            auto state=g_module.localStatus;
-            Presence p=state==MISTATUS_ONLINE ? Online : state==MISTATUS_BUSY ? Busy :
-                state==MISTATUS_AWAY ? Away : Offline;
-            std::string title=state==MISTATUS_INVISIBLE ? "Appear Offline" :
-                p==Online ? "Online" : p==Busy ? "Busy" : p==Away ? "Away" : "Not Signed In";
-            contacts.paint(dc,r.right,r.bottom,g_module.myFriendly,title,p);
+            contacts.paint(dc,r.right,r.bottom,g_module.myFriendly);
             EndPaint(hwnd,&ps);
             return 0;
         }
         case WM_LBUTTONUP:
-            if (HIWORD(lParam)<42) {
-                RECT r{}; GetWindowRect(hwnd,&r);
-                auto status=GetSubMenu(GetSubMenu(GetMenu(hwnd),0),4);
-                TrackPopupMenu(status,TPM_LEFTALIGN,r.left+40,r.top+81,0,hwnd,nullptr);
-            }
+            statusMenu.click(hwnd,HIWORD(lParam));
             return 0;
         case WM_NOTIFY:
             return contacts.notify(reinterpret_cast<NMHDR *>(lParam),OpenChat);
         case WM_COMMAND:
+            if (contacts.sort(LOWORD(wParam))) return 0;
+            if (statusMenu.handle(LOWORD(wParam))) {
+                g_module.localStatus=statusMenu.state;
+                return 0;
+            }
             switch (LOWORD(wParam)) {
                 case kIdmFileSignIn:
                     ShowSignOnWindow(340, 80);
@@ -448,22 +447,7 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 case kIdmFileSignOut:
                     g_module.mnsNet.sign_out();
                     g_module.localStatus = msn::com::MISTATUS_OFFLINE;
-                    InvalidateRect(hwnd, NULL, TRUE);
-                    return 0;
-                case kIdmStatusOnline:
-                    g_module.localStatus = msn::com::MISTATUS_ONLINE;
-                    InvalidateRect(hwnd, NULL, TRUE);
-                    return 0;
-                case kIdmStatusBusy:
-                    g_module.localStatus = msn::com::MISTATUS_BUSY;
-                    InvalidateRect(hwnd, NULL, TRUE);
-                    return 0;
-                case kIdmStatusAway:
-                    g_module.localStatus = msn::com::MISTATUS_AWAY;
-                    InvalidateRect(hwnd, NULL, TRUE);
-                    return 0;
-                case kIdmStatusHidden:
-                    g_module.localStatus = msn::com::MISTATUS_INVISIBLE;
+                    statusMenu.set(g_module.localStatus);
                     InvalidateRect(hwnd, NULL, TRUE);
                     return 0;
                 case kIdmActionSendIm:

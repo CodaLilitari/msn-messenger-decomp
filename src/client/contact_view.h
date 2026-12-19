@@ -1,5 +1,6 @@
 #pragma once
-#include "messenger_art.h"
+#include "status_menu.h"
+#include <algorithm>
 #include <cctype>
 
 namespace messenger {
@@ -7,12 +8,13 @@ namespace messenger {
 struct Contact {
     std::string name, address;
     Presence state;
+    std::string group = "Other Contacts";
 };
 
 inline std::vector<Contact> sampleContacts() {
-    return {{"Darkahn (Andrei)","andrei@escargot.chat",Online},
-            {"Lilitari","lily@escargot.chat",Busy},{"Wren","wren@escargot.chat",Away},
-            {"Muse","muse@escargot.chat",Offline},{"Red","red@escargot.chat",Offline}};
+    return {{"Darkahn (Andrei)","andrei@escargot.chat",Online,"Friends"},
+            {"Lilitari","lily@escargot.chat",Busy,"Friends"},{"Wren","wren@escargot.chat",Away,"Work"},
+            {"Muse","muse@escargot.chat",Offline,"Friends"},{"Red","red@escargot.chat",Offline,"Work"}};
 }
 
 inline std::string fold(std::string s) {
@@ -28,6 +30,43 @@ struct ContactView {
     static constexpr int top = era==50 ? 64 : era==62 ? 86 : era==75 ? 114 : scene ? 104 : 116;
     static constexpr int bottom = era==50 ? 58 : era==62 ? 66 : era==75 ? 96 : scene ? 142 : 116;
     static constexpr int left = live || era==50 ? 6 : 36;
+
+    HMENU sortMenu = nullptr;
+    bool groups = false, groupOffline = false;
+    static constexpr UINT byGroups = live ? 46492 : 40285;
+    static constexpr UINT byStatus = live ? 46491 : 40286;
+    static constexpr UINT allOffline = live ? 40292 : 40291;
+
+    void appendSortMenu(HMENU parent) {
+        if (scene) return;
+        sortMenu=CreatePopupMenu();
+        if (live) AppendMenuA(sortMenu,MF_STRING,byStatus,"&Status");
+        AppendMenuA(sortMenu,MF_STRING,byGroups,"&Groups");
+        if (!live) AppendMenuA(sortMenu,MF_STRING,byStatus,
+            era==75 ? "&Online / Offline Status" : "&Online / Offline");
+        AppendMenuA(sortMenu,MF_SEPARATOR,0,nullptr);
+        AppendMenuA(sortMenu,MF_STRING,allOffline,
+            live ? "Group o&ffline contacts together" : "Group O&ffline Contacts Together");
+        AppendMenuA(parent,MF_POPUP,reinterpret_cast<UINT_PTR>(sortMenu),
+            live ? "Sort &contacts by" : "Sort &Contacts By");
+        checkSort();
+    }
+
+    void checkSort() {
+        CheckMenuRadioItem(sortMenu,0,1,groups==live ? 1 : 0,MF_BYPOSITION);
+        EnableMenuItem(sortMenu,allOffline,MF_BYCOMMAND|(groups ? MF_ENABLED : MF_GRAYED));
+        CheckMenuItem(sortMenu,allOffline,MF_BYCOMMAND|(groupOffline ? MF_CHECKED : MF_UNCHECKED));
+    }
+
+    bool sort(UINT command) {
+        if (!sortMenu) return false;
+        if (command==byGroups || command==byStatus) groups=command==byGroups;
+        else if (command==allOffline && groups) groupOffline=!groupOffline;
+        else return false;
+        checkSort();
+        populate();
+        return true;
+    }
 
     void create(HWND parent,int number) {
         if(live) {
@@ -84,23 +123,38 @@ struct ContactView {
             item.iImage=item.iSelectedImage=index<0 ? I_IMAGENONE : int(people[index].state);
             return reinterpret_cast<HTREEITEM>(SendMessageA(tree,TVM_INSERTITEMA,0,reinterpret_cast<LPARAM>(&row)));
         };
-        for (int g=0;g<(scene ? 3 : 2);++g) {
+        const std::string offline=era==50 ? "Not Online" : "Offline";
+        std::vector<std::string> headings;
+        if (scene) headings={"Favorites","Groups","Other Contacts"};
+        else if (!groups) headings={"Online",offline};
+        else {
+            for (auto &c : people) {
+                if (groupOffline && c.state==Offline) continue;
+                if (std::find(headings.begin(),headings.end(),c.group)==headings.end())
+                    headings.push_back(c.group);
+            }
+            if (groupOffline) headings.push_back(offline);
+        }
+        for (size_t g=0;g<headings.size();++g) {
+            const auto &group=headings[g];
             std::vector<int> rows;
             for (int i=0;i<int(people.size());++i) {
                 const Contact &c=people[i];
-                int group=scene ? (i<2 ? 0 : c.address.empty() ? 1 : 2) : int(c.state==Offline);
-                if (g==group && fold(c.name+" "+c.address).find(needle)!=std::string::npos) rows.push_back(i);
+                bool match;
+                if (scene) match=g==(i<2 ? 0u : c.address.empty() ? 1u : 2u);
+                else if (!groups) match=g==size_t(c.state==Offline);
+                else if (groupOffline && c.state==Offline) match=g+1==headings.size();
+                else match=(!groupOffline || g+1<headings.size()) && group==c.group;
+                if (match && fold(c.name+" "+c.address).find(needle)!=std::string::npos) rows.push_back(i);
             }
             if (!needle.empty() && rows.empty()) continue;
-            std::string group=scene ? (g==0 ? "Favorites" : g==1 ? "Groups" : "Other Contacts")
-                                    : g==0 ? "Online" : era==50 ? "Not Online" : "Offline";
             auto root=insert(TVI_ROOT,group+" ("+std::to_string(rows.size())+")",-1);
             for (int i : rows) {
                 auto &c=people[i];
                 std::string s=c.name;
                 if (c.state==Busy) s+=" (Busy)";
                 if (c.state==Away) s+=" (Away)";
-                if (scene && c.state==Offline) s+=" (Offline)";
+                if ((scene || (groups && !groupOffline)) && c.state==Offline) s+=" (Offline)";
                 if (era==75 && i==0) s+=" - Synthwave";
                 insert(root,s,i);
             }
@@ -146,7 +200,9 @@ struct ContactView {
         MoveWindow(tree,left,top,w-left-6,h-top-bottom,TRUE);
     }
 
-    void paint(HDC dc,int w,int h,const std::string &name,const std::string &status,Presence state) {
+    void paint(HDC dc,int w,int h,const std::string &name) {
+        const auto &status=statusMenu.text;
+        Presence state=statusMenu.badge;
         fill(dc,{0,0,w,h},live ? RGB(235,245,249) : RGB(237,241,249));
         if (era==50) {
             gradient(dc,{0,0,w,42},white,RGB(213,229,250));
@@ -164,7 +220,8 @@ struct ContactView {
                 gradient(dc,{0,18,w,top-30},RGB(194,221,211),white);
             }
             photo(dc,9,9,52,true,state);
-            label(dc,{70,6,w-8,30},name+" ("+status+")",ink,scene ? fonts().title : fonts().bold);
+            arrow(dc,w-13,18);
+            label(dc,{70,6,w-21,30},name+" ("+status+")",ink,scene ? fonts().title : fonts().bold);
             label(dc,{70,30,w-7,48},"<Enter a personal message>",ink);
             if (!scene) {
                 int x=69;
@@ -180,12 +237,14 @@ struct ContactView {
             else label(dc,{13,1,w-5,20},"msn  Messenger",ink,fonts().bold);
             if (era==75) {
                 photo(dc,8,23,51,true,state);
-                label(dc,{68,19,w-5,41},name+" ("+status+")",ink,fonts().bold);
+                arrow(dc,w-13,30);
+                label(dc,{68,19,w-21,41},name+" ("+status+")",ink,fonts().bold);
                 if (!artwork.song.drawNative(dc,75,49)) icon(dc,67,41,Mic);
                 label(dc,{89,40,w-6,60},"Daft Punk - Digital Love",blue,fonts().link);
             } else {
                 buddy(dc,9,20,36,state);
-                label(dc,{52,20,w-4,41},name+" ("+status+")",ink,fonts().bold);
+                arrow(dc,w-13,30);
+                label(dc,{52,20,w-21,41},name+" ("+status+")",ink,fonts().bold);
             }
             int y=top-49;
             if (era==75) {

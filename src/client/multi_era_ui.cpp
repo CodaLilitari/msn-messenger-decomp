@@ -241,12 +241,16 @@ LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_PAINT: {
             PAINTSTRUCT ps{}; RECT r{}; GetClientRect(hwnd,&r);
             HDC dc=BeginPaint(hwnd,&ps);
-            contacts.paint(dc,r.right,r.bottom,g_app.myFriendly,"Online",Online);
+            contacts.paint(dc,r.right,r.bottom,g_app.myFriendly);
             EndPaint(hwnd,&ps);
             return 0;
         }
+        case WM_LBUTTONUP:
+            statusMenu.click(hwnd,HIWORD(lParam));
+            return 0;
         case WM_NOTIFY: return contacts.notify(reinterpret_cast<NMHDR *>(lParam),OpenChat);
         case WM_COMMAND:
+            if (statusMenu.handle(LOWORD(wParam)) || contacts.sort(LOWORD(wParam))) return 0;
             if (LOWORD(wParam)==ContactView::searchId && HIWORD(wParam)==EN_CHANGE) contacts.populate();
             if (LOWORD(wParam)==2) DestroyWindow(hwnd);
             if (LOWORD(wParam)==4) {
@@ -271,8 +275,15 @@ LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 HMENU BuildMenu() {
     using namespace messenger;
     auto menu=CreateMenu();
-    menuItem(menu,"&File",2,"E&xit");
-    menuItem(menu,"&Contacts",0,"&Add a Contact...");
+    auto file=CreatePopupMenu();
+    statusMenu.appendTo(file);
+    AppendMenuA(file,MF_SEPARATOR,0,nullptr);
+    AppendMenuA(file,MF_STRING,2,"E&xit");
+    AppendMenuA(menu,MF_POPUP,reinterpret_cast<UINT_PTR>(file),"&File");
+    auto roster=CreatePopupMenu();
+    AppendMenuA(roster,MF_GRAYED,0,"&Add a Contact...");
+    contacts.appendSortMenu(roster);
+    AppendMenuA(menu,MF_POPUP,reinterpret_cast<UINT_PTR>(roster),"&Contacts");
     menuItem(menu,"&Actions",4,"Send an &Instant Message...");
     menuItem(menu,"&Tools",0,"&Options...");
     auto help=CreatePopupMenu();
