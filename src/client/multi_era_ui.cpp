@@ -29,6 +29,7 @@
 #include "conversation_view.h"
 #include "messenger_setup.h"
 #include "sign_in_view.h"
+#include "alert_view.h"
 
 namespace {
 
@@ -45,23 +46,14 @@ msn::eras::EraId TargetEraId() {
     return msn::eras::EraId::Wlm2009;
 }
 
-const char *toastBody() {
-    if (kTargetEra==62) return "Darkahn (Andrei)\nhas just signed in.";
-    if (kTargetEra==75) return "Darkahn (Andrei)\nsent you a nudge!";
-    if (kTargetEra==85) return "You have an offline message\nfrom Darkahn (Andrei).";
-    return "You are signed in at\ntwo places.";
-}
-
 constexpr const char *kMainCls  = "MsnEraMainWnd";
 constexpr const char *kConvCls  = "MsnEraConvWnd";
-constexpr const char *kToastCls = "MsnEraToastWnd";
 
 constexpr int kIdcContacts = 101;
 struct AppState {
     HINSTANCE hInst = NULL;
     HWND hwndMain = NULL;
     HWND hwndConv = NULL;
-    HWND hwndToast = NULL;
     bool demoMode = false;
     std::string myFriendly = "Vespera";
     std::string myEmail    = "vespera@escargot.chat";
@@ -196,28 +188,6 @@ void RunLiveEraDemo() {
     }
 }
 
-LRESULT CALLBACK ToastProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    using namespace messenger;
-    if (msg==WM_PAINT) {
-        PAINTSTRUCT ps{}; RECT r{}; GetClientRect(hwnd,&r);
-        HDC dc=BeginPaint(hwnd,&ps);
-        shape(dc,r,white,edge,6);
-        glass(dc,{2,2,r.right-2,26});
-        label(dc,{9,2,r.right-25,26},live ? "Windows Live Messenger" : "MSN Messenger",ink,fonts().bold);
-        label(dc,{r.right-19,2,r.right-1,26},"x");
-        if (era==62) buddy(dc,11,34,42,Online);
-        else photo(dc,9,32,50,false,Online);
-        std::string body=toastBody();
-        auto split=body.find('\n');
-        label(dc,{69,34,r.right-5,55},body.substr(0,split));
-        label(dc,{69,55,r.right-5,76},body.substr(split+1));
-        EndPaint(hwnd,&ps);
-        return 0;
-    }
-    if (msg==WM_LBUTTONUP) { DestroyWindow(hwnd);return 0; }
-    return DefWindowProcA(hwnd,msg,wp,lp);
-}
-
 void OpenChat(const messenger::Contact &c) {
     g_app.hwndConv=messenger::openChat(kConvCls,c,g_app.myFriendly,g_app.transcript);
 }
@@ -231,10 +201,7 @@ BOOL CALLBACK ShowConversation(HWND w,LPARAM show) {
 }
 
 void ShowAccount(HWND hwnd,bool signedOut) {
-    if (signedOut && IsWindow(g_app.hwndToast)) {
-        DestroyWindow(g_app.hwndToast);
-        g_app.hwndToast=nullptr;
-    }
+    messenger::alerts.signedIn(!signedOut);
     for (auto w : {contacts.tree,contacts.search}) if (w) ShowWindow(w,signedOut ? SW_HIDE : SW_SHOW);
     signIn.toggle(hwnd,signedOut);
     EnumThreadWindows(GetCurrentThreadId(),ShowConversation,signedOut ? 0 : 1);
@@ -284,8 +251,10 @@ LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 if (!signIn.active) ShowAccount(hwnd,true);
                 return 0;
             }
-            if (signIn.active && LOWORD(wParam)!=2 && LOWORD(wParam)!=6 && LOWORD(wParam)!=chooseArtId)
+            if (signIn.active && LOWORD(wParam)!=2 && LOWORD(wParam)!=6 &&
+                    LOWORD(wParam)!=chooseArtId && LOWORD(wParam)!=AlertView::options)
                 return 0;
+            if (alerts.command(hwnd,LOWORD(wParam),contacts.people,kConvCls,OpenChat)) return 0;
             if (statusMenu.handle(LOWORD(wParam)) || contacts.sort(LOWORD(wParam))) return 0;
             if (LOWORD(wParam)==ContactView::searchId && HIWORD(wParam)==EN_CHANGE) contacts.populate();
             if (LOWORD(wParam)==2) DestroyWindow(hwnd);
@@ -301,6 +270,7 @@ LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                             "About Messenger",MB_OK|MB_ICONINFORMATION);
             return 0;
         case WM_DESTROY:
+            alerts.dismiss();
             contacts.destroy();
             PostQuitMessage(0);
             return 0;
@@ -324,7 +294,9 @@ HMENU BuildMenu() {
     contacts.appendSortMenu(roster);
     AppendMenuA(menu,MF_POPUP,reinterpret_cast<UINT_PTR>(roster),"&Contacts");
     menuItem(menu,"&Actions",4,"Send an &Instant Message...");
-    menuItem(menu,"&Tools",0,"&Options...");
+    auto toolsMenu=CreatePopupMenu();
+    alerts.appendTo(toolsMenu,preview);
+    AppendMenuA(menu,MF_POPUP,reinterpret_cast<UINT_PTR>(toolsMenu),"&Tools");
     auto help=CreatePopupMenu();
     AppendMenuA(help,MF_STRING,chooseArtId,"Art&work...");
     AppendMenuA(help,MF_STRING,6,"&About Messenger...");
@@ -362,11 +334,6 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
     wcC.lpszClassName = kConvCls;
     RegisterClassExA(&wcC);
 
-    WNDCLASSEXA wcT = wc;
-    wcT.lpfnWndProc   = ToastProc;
-    wcT.lpszClassName = kToastCls;
-    RegisterClassExA(&wcT);
-
     const char *title=messenger::live ? "Windows Live Messenger" : "MSN Messenger";
     g_app.hwndMain = CreateWindowExA(0, kMainCls, title,
                                      WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
@@ -382,15 +349,12 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
         }
         if (g_app.demoMode || preview) {
             OpenChat(contacts.people.front());
-            g_app.hwndToast = CreateWindowExA(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kToastCls, title,
-                                              WS_POPUP | WS_VISIBLE,
-                                              634, 510, 262, 92, NULL, NULL, hInst, NULL);
-            if (g_app.hwndToast) UpdateWindow(g_app.hwndToast);
+            messenger::alerts.show(g_app.hwndMain,messenger::AlertView::initial,contacts.people.front().name);
         }
 
         MSG msg{};
         while (GetMessageA(&msg, NULL, 0, 0) > 0) {
-            if (signIn.key(g_app.hwndMain,msg)) continue;
+            if (messenger::alerts.key(msg) || signIn.key(g_app.hwndMain,msg)) continue;
             if (msg.message==WM_KEYDOWN && msg.hwnd==contacts.search && msg.wParam==VK_RETURN) {
                 SendMessage(g_app.hwndMain,WM_COMMAND,4,0);
                 continue;

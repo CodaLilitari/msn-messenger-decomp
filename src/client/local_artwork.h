@@ -139,7 +139,7 @@ struct LocalArtwork {
     ULONG_PTR token=0;
     HICON icon=nullptr;
     LocalImage banner,remote,self,group,faces,logo;
-    LocalImage toolbar[6];
+    LocalImage toolbar[6],alertBrand,alertClose[3];
     LocalImage song,mail,space,today,add,watermark;
     void shutdown() {
         clear();
@@ -149,6 +149,8 @@ struct LocalArtwork {
     void clear() {
         banner.clear();remote.clear();self.clear();group.clear();faces.clear();logo.clear();
         for (auto &image : toolbar) image.clear();
+        alertBrand.clear();
+        for (auto &image : alertClose) image.clear();
         song.clear();mail.clear();space.clear();today.clear();add.clear();watermark.clear();
         if (icon) DestroyIcon(icon);
         icon=nullptr;
@@ -173,6 +175,9 @@ struct LocalArtwork {
         if (MSN_TARGET_ERA==62 || MSN_TARGET_ERA==75) {
             ok=ok && remote.read(source,L"PNG",298,96,96) && self.read(source,L"PNG",299,96,96) &&
                 logo.read(source,L"PNG",1041,50,21) && watermark.read(source,L"PNG",735,141,132);
+            // UI 921 uses the small brand and normal, hot and pressed close images.
+            ok=ok && alertBrand.read(source,L"PNG",215,13,13);
+            for (int i=0;i<3;++i) ok=ok && alertClose[i].read(source,L"PNG",1013+i,13,13);
             // Native toolbar order from each release's UIFILE 920.
             struct Glyph { int id; UINT w,h; };
             constexpr Glyph msn62[]={{808,32,29},{810,31,29},{812,23,29},{811,31,29},{809,34,29}};

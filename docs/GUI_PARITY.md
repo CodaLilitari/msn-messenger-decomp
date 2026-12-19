@@ -10,7 +10,7 @@ Check a box only for the behavior named on its line. A checked item records a wo
 - [x] Compact contact list with My Status, seven states, inbox row and grouping under Tools.
 - [x] Conversation with right-hand tasks, camera and voice headings, compose toolbar and Send.
 - [x] Emoticons button with a 30-choice picker. PNG 727 has 47 cells. The music and envelope positions differ from subsequent releases.
-- [x] Local sign-in notification window.
+- [x] Timed contact alert with Options, close and local conversation activation.
 - [ ] Confirm the six-column grid, wording and notification geometry against a matching capture. Restore task dialogs and complete the remaining images.
 
 ## MSN Messenger 6.2.0205
@@ -19,7 +19,7 @@ Check a box only for the behavior named on its line. A checked item records a wo
 - [x] Contact tabs, seven states and sorting under Contacts.
 - [x] Five conversation actions, recipient row, unequal picture sizes and Backgrounds placement.
 - [x] Emoticon button matching UIFILE 920's command 40239 position. PNG 727 has 79 cells.
-- [x] Local notification window.
+- [x] UIFILE 921 centered text, branding and three close states with matching local artwork.
 - [ ] Compare the signed-out background, contact frame, notification and ten-column picker against 6.2. The conversation screenshot reference is for 6.0.
 
 ## MSN Messenger 7.5.0324
@@ -28,7 +28,7 @@ Check a box only for the behavior named on its line. A checked item records a wo
 - [x] Contact picture, music line, service tabs, status and grouping.
 - [x] Six conversation actions, Voice Clip position, nudge event and stacked Send and Search.
 - [x] Ten-column picker and two-row recent capacity. UIFILE 940 defines 31-pixel items and a 2 × 10 recent grid. PNG 727 has 79 cells.
-- [x] Local nudge notification window.
+- [x] UIFILE 921 nudge alert with 50-pixel picture and upper Options link.
 - [ ] Verify the original sign-in frame and notification timing. Restore pinned and custom emoticons, voice recording and missing service dialogs.
 
 ## Windows Live Messenger 8.5.1302
@@ -37,7 +37,7 @@ Check a box only for the behavior named on its line. A checked item records a wo
 - [x] Contact search by name or address, grouping, seven states including In a call.
 - [x] Conversation with compact toolbar, right-side pictures and local nudge.
 - [x] Eleven-column picker and two-row recent capacity. Resource type 4004 item 940 defines 31-pixel items and a 2 × 11 recent grid. Type 4000 item 202 has 97 cell positions.
-- [x] Local offline-message notification window.
+- [x] Type 4004 item 921 offline-message alert with 48-pixel tile and lower Settings link.
 - [ ] Compare the original frameless sign-in chrome, final 8.5 conversation and notification. Restore pinned items and filter commands.
 
 ## Windows Live Messenger 2009 (14.0.8117)
@@ -46,10 +46,13 @@ Check a box only for the behavior named on its line. A checked item records a wo
 - [x] Scene header, four presence choices, search, Favorites, Groups and What's new placement.
 - [x] Left-side picture borders, local status changes and compose tools below the text.
 - [x] Emoticon popup with recent choices. Resource type 4010 item 940 identifies the menu and image host. Type 4000 item 202 has 80 cells.
-- [x] Local multiple-location notification window.
+- [x] Type 4010 items 921 and 982 for the multiple-location alert and local two-place detail dialog.
 - [ ] Verify the sign-in layout, eleven-column picker inferred from 8.5 and multiple-location alert against 2009. Restore category management and scene controls.
 
 ## Shared follow-up checks
+
+- [x] [Offline alert checks](GUI.md#try-the-offline-alerts) for close, settings, event filtering and draft-preserving conversation activation.
+- [ ] Confirm overall notification dimensions, duration, transitions and native styling against matching releases. Restore unsupported event types and sounds.
 
 - [x] Independently select built-in or matching local artwork at startup and reopen the choice from Help.
 - [x] Enter the fixed sample roster from [signed-out mode](GUI.md#try-the-sign-in-screens) and return with File → Sign Out in the four releases after 5.0. Password entry, saved accounts and online services remain disabled.

@@ -23,6 +23,7 @@
 #include "conversation_view.h"
 #include "messenger_setup.h"
 #include "passport_dialog.h"
+#include "alert_view.h"
 
 namespace {
 
@@ -32,7 +33,6 @@ bool preview = false;
 constexpr const char *kMainWndClass   = "MSBLWindowClass";
 constexpr const char *kImWndClass     = "IMWindowClass";
 constexpr const char *kSignOnWndClass = "MSNSignOnDlgClass";
-constexpr const char *kToastWndClass  = "MSNPopupMsgClass";
 
 constexpr int kIdcBuddyList  = 1002;
 constexpr int kIdcSignEmail  = 3001;
@@ -53,7 +53,6 @@ struct CMessengerModule {
     HWND hwndMain = NULL;
     HWND hwndIm = NULL;
     HWND hwndSignOn = NULL;
-    HWND hwndToast = NULL;
     msn::msnp8::Endpoint dispatchEndpoint{};
     msn::com::MISTATUS localStatus = msn::com::MISTATUS_OFFLINE;
     std::string myEmail = "vespera@escargot.chat";
@@ -221,56 +220,6 @@ void RunLiveLoopbackDemo() {
     closesocket(sbSrv);
 }
 
-LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    if (msg==WM_LBUTTONUP) { DestroyWindow(hwnd); return 0; }
-    if (msg == WM_PAINT) {
-        PAINTSTRUCT ps{};
-        HDC hdc = BeginPaint(hwnd, &ps);
-        RECT rc{};
-        GetClientRect(hwnd, &rc);
-
-        // Classic MSN 5.0 pale blue-white toast card
-        messenger::gradient(hdc, rc, RGB(236, 245, 255), RGB(204, 224, 248));
-        RECT bar{0, 0, rc.right, 22};
-        messenger::gradient(hdc, bar, RGB(46, 108, 178), RGB(82, 146, 214));
-
-        HFONT hFont = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-        HFONT oldF = static_cast<HFONT>(SelectObject(hdc, hFont));
-        SetBkMode(hdc, TRANSPARENT);
-        SetTextColor(hdc, RGB(255, 255, 255));
-        RECT barTxt{8, 2, rc.right - 8, 20};
-        DrawTextA(hdc, "MSN Messenger", -1, &barTxt, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-
-        messenger::label(hdc,{rc.right-18,0,rc.right-2,22},"x",messenger::white);
-        messenger::buddy(hdc,6,32,34,messenger::Online);
-        SetTextColor(hdc, RGB(18, 42, 84));
-        RECT body{42, 32, rc.right - 10, rc.bottom - 10};
-        DrawTextA(hdc, "Darkahn (Andrei)\nhas just signed in.", -1, &body, DT_LEFT | DT_WORDBREAK);
-
-        HPEN bp = CreatePen(PS_SOLID, 1, RGB(64, 112, 172));
-        HPEN op = static_cast<HPEN>(SelectObject(hdc, bp));
-        HBRUSH ob = static_cast<HBRUSH>(SelectObject(hdc, GetStockObject(HOLLOW_BRUSH)));
-        Rectangle(hdc, 0, 0, rc.right, rc.bottom);
-        SelectObject(hdc, ob);
-        SelectObject(hdc, op);
-        DeleteObject(bp);
-        SelectObject(hdc, oldF);
-        EndPaint(hwnd, &ps);
-        return 0;
-    }
-    return DefWindowProcA(hwnd, msg, wParam, lParam);
-}
-
-void ShowSignInToast(int x, int y) {
-    g_module.hwndToast = CreateWindowExA(
-        WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
-        kToastWndClass, "MSN Messenger Alert",
-        WS_POPUP | WS_VISIBLE,
-        x, y, 226, 86,
-        NULL, NULL, g_module.hInstance, NULL);
-    if (g_module.hwndToast) UpdateWindow(g_module.hwndToast);
-}
-
 LRESULT CALLBACK SignOnDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_CREATE: {
@@ -338,7 +287,7 @@ HMENU BuildMainMenu() {
 
     HMENU hTools = CreatePopupMenu();
     contacts.appendSortMenu(hTools);
-    AppendMenuA(hTools,MF_STRING,kIdmFileSignIn,"&Options...");
+    messenger::alerts.appendTo(hTools,preview);
 
     HMENU hAct = CreatePopupMenu();
     AppendMenuA(hAct, MF_STRING, kIdmActionSendIm, "&Send an Instant Message...");
@@ -407,6 +356,7 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
         case WM_NOTIFY:
             return contacts.notify(reinterpret_cast<NMHDR *>(lParam),OpenChat);
         case WM_COMMAND:
+            if (alerts.command(hwnd,LOWORD(wParam),contacts.people,kImWndClass,OpenChat)) return 0;
             if (contacts.sort(LOWORD(wParam))) return 0;
             if (statusMenu.handle(LOWORD(wParam))) {
                 g_module.localStatus=statusMenu.state;
@@ -420,6 +370,7 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     DestroyWindow(hwnd);
                     return 0;
                 case kIdmFileSignOut:
+                    alerts.signedIn(false);
                     g_module.mnsNet.sign_out();
                     g_module.localStatus = msn::com::MISTATUS_OFFLINE;
                     statusMenu.set(g_module.localStatus);
@@ -439,6 +390,7 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             }
             break;
         case WM_DESTROY:
+            alerts.dismiss();
             contacts.destroy();
             g_module.mnsNet.sign_out();
             PostQuitMessage(0);
@@ -492,11 +444,6 @@ int WINAPI WinMain(HINSTANCE hInstance,
     wcSign.lpszClassName = kSignOnWndClass;
     RegisterClassExA(&wcSign);
 
-    WNDCLASSEXA wcToast = wc;
-    wcToast.lpfnWndProc   = ToastWndProc;
-    wcToast.lpszClassName = kToastWndClass;
-    RegisterClassExA(&wcToast);
-
     g_module.hwndMain = CreateWindowExA(
         0,
         kMainWndClass,
@@ -511,7 +458,8 @@ int WINAPI WinMain(HINSTANCE hInstance,
 
         if (g_module.demoMode || preview) {
             if (!contacts.people.empty()) OpenChat(contacts.people.front());
-            ShowSignInToast(600, 466);
+            if (!contacts.people.empty())
+                messenger::alerts.show(g_module.hwndMain,messenger::AlertView::initial,contacts.people.front().name);
         }
         if (g_module.openSignOn) {
             ShowSignOnWindow(372, 120);
@@ -519,6 +467,7 @@ int WINAPI WinMain(HINSTANCE hInstance,
 
         MSG msg{};
         while (GetMessageA(&msg, NULL, 0, 0) > 0) {
+            if (messenger::alerts.key(msg)) continue;
             if (IsWindow(g_module.hwndSignOn) && IsChild(g_module.hwndSignOn,msg.hwnd) && msg.message==WM_KEYDOWN) {
                 if (msg.wParam==VK_ESCAPE) { DestroyWindow(g_module.hwndSignOn); continue; }
                 if (msg.wParam==VK_RETURN) {

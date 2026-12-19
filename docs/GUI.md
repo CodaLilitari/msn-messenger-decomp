@@ -19,6 +19,28 @@ After the Win32 build, run any of the following from the build directory.
 
 Expand or collapse contact groups with their tree controls. Double-click a person or use Enter to open that conversation. Type into the Windows Live search box to filter the local roster by name or address. Enter opens a match. The compose field accepts Shift+Enter for a line break and Enter to append a local message. The smiley inserts text, the font menu changes input weight and the nudge button adds a transcript event from 7.5 onward. No contact is notified.
 
+## Try the offline alerts
+
+Run any desktop client with `--preview --built-in`. Select **Tools → Preview alert** to replay a sample. A contact or message alert opens the matching local conversation or returns to its existing draft. The 2009 multiple-place alert opens two fictional locations. No messages are sent. The close button dismisses the alert.
+
+| MSN 5.0 | MSN 6.2 | MSN 7.5 |
+| --- | --- | --- |
+| ![Contact alert](screenshots/alert-msnmsgr.png) | ![Centered notification](screenshots/alert-msn62.png) | ![Nudge](screenshots/alert-msn75.png) |
+
+| Windows Live 8.5 | Windows Live 2009 |
+| --- | --- |
+| ![Offline message](screenshots/alert-wlm85.png) | ![Multiple places](screenshots/alert-wlm2009.png) |
+
+Use **Options** on MSN, **Settings** on Live or **Tools → Options** in the contact window to change which alerts appear for this run. In 5.0 the server setting remains under **File → Sign In**. F6 selects a visible alert, Tab cycles through its body, settings and close controls, Enter activates and Escape dismisses. Inactive event types and sound controls are placeholders.
+
+| MSN 7.5 alert preferences | Windows Live 2009 |
+| --- | --- |
+| ![Choose which sample alerts appear](screenshots/alert-options-msn75.png) | ![Two fictional locations after opening the 2009 alert](screenshots/alert-places-wlm2009.png) |
+
+The [notification view](../src/client/alert_view.h) follows English resource 921. In 6.2 the message is centered. In 7.5 the left user tile is 50 pixels high. Both use optional PNG 215 for branding and 1013 through 1015 for the close button. Live 8.5 type 4004 uses a 48-pixel tile and moves the link below the message. Live 2009 type 4010 includes a frameless notification and a separate multiple-place panel in item 982. The [settings](../src/client/alert_options.h) reconstruct the alert section of General dialog 205 in 5.0 and 6.2 and dialog 215 thereafter. The 5.0 appearance, outer dimensions, five-second timeout, hover pause and keyboard shortcuts are reconstruction choices. The new images above use built-in drawings. The five full desktop captures below show their placement at 934 × 660 and 96 DPI.
+
+The optional [test_notifications](../tests/test_notifications.cpp) target runs the five sibling executables on an isolated desktop with built-in images. In Wine 10 the x86 fixture passed all five checks for work-area alignment, non-activating window style, close, keyboard handling by window messages, alert suppression, draft reuse and reopening a closed conversation. It also checked the 2009 locations dialog and suppression choice. These tests do not establish original timing, sound, native Windows rendering or live service behavior.
+
 ## Try the sign-in screens
 
 The **Sign In** action from 6.2 onward opens local sample contacts. There is one fixed demonstration identity. Password boxes cannot receive text. Remembering accounts, automatic sign-in, account recovery, sign-up, privacy and service links are visual references only.
@@ -120,8 +142,8 @@ Use `--built-in` or `--artwork` to bypass the dialog for one run without changin
 | Program | Required matching file | Selected resources |
 | --- | --- | --- |
 | msnmsgr | 5.0.0540 msnmsgr.exe | Group icon 1, GIF 415 and PNG 727 |
-| msn62 | 6.2.0205 msnmsgr.exe | Group icon 1, GIF 415, PNG 298–299, 727, 735, 808–812 and 1041 |
-| msn75 | 7.5.0324 msnmsgr.exe | Group icon 1, GIF 415, PNG 298–299, 727, 735, 808–813, 1041, 1091–1092, 1096, 2006 and 2044 |
+| msn62 | 6.2.0205 msnmsgr.exe | Group icon 1, GIF 415, PNG 215, 298–299, 727, 735, 808–812, 1013–1015 and 1041 |
+| msn75 | 7.5.0324 msnmsgr.exe | Group icon 1, GIF 415, PNG 215, 298–299, 727, 735, 808–813, 1013–1015, 1041, 1091–1092, 1096, 2006 and 2044 |
 | wlm85 | 8.5.1302 msgsres.dll | Group icon 1 and resource type 4000 entries 202, 234, 235 and 1472 |
 | wlm2009 | 14.0.8117 msgsres.dll | Group icon 1 and resource type 4000 entries 202, 582, 608 and 1472 |
 
@@ -168,5 +190,7 @@ The MinGW-w64 x86 tests passed on isolated desktops in Windows 11 Pro build 2630
 The new [sign-in fixture](../tests/test_sign_in.cpp) ran all five x86 clients using `--built-in --signon`. It verified the read-only account field and disabled password placeholder in 5.0 and 6.2, expanded and cancelled the local server view in 5.0, then cancelled, reopened and confirmed 6.2. It resized the 7.5, 8.5 and 2009 windows, checked 7, 7 and 4 status choices, selected Busy and sent Enter to the Sign In button. From 6.2 onward it verified that the roster appeared and that signing out returned to the form.
 
 Build the optional `test_sign_in` target. Run `test_sign_in.exe` next to the five rebuilt programs. Windows confirmed all three Busy menu check marks. In Wine 10 the parent process could not read the child menu. The test reported three explicit skips there, while checking the selected value and its reset after sign-out. The separate noninteractive reader tests also passed for all five matching local artwork files on Windows.
+
+Both `test_sign_in.exe` and `test_notifications.exe` passed on Windows 11 with all five rebuilt clients. The notification fixture checked work-area placement, the no-activation style, closing, keyboard access to settings, alert suppression, preservation of drafts and the 2009 places dialog. Timing and the visual match still need comparison.
 
 These checks drive controls with window messages. The gallery still shows Wine. A native visual comparison, physical keyboard and mouse tests, the system file picker and high DPI remain open.

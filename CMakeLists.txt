@@ -118,6 +118,13 @@ endif()
 
 # Optional interactive regression fixture. No original media required.
 if(WIN32)
+    add_executable(test_notifications EXCLUDE_FROM_ALL tests/test_notifications.cpp)
+    add_dependencies(test_notifications msnmsgr msn62 msn75 wlm85 wlm2009)
+    target_link_libraries(test_notifications PRIVATE user32)
+    if(MINGW)
+        target_link_options(test_notifications PRIVATE -static)
+    endif()
+
     add_executable(test_sign_in EXCLUDE_FROM_ALL tests/test_sign_in.cpp)
     add_dependencies(test_sign_in msnmsgr msn62 msn75 wlm85 wlm2009)
     target_link_libraries(test_sign_in PRIVATE user32)
