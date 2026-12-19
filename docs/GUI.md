@@ -158,3 +158,15 @@ The five x86 programs were built using CMake, Ninja and MinGW-w64. Each ran with
 ### Artwork setup regression test
 
 Build the optional Win32 target `test_art_setup` and run `test_art_setup.exe` on an isolated desktop. It uses a temporary test preference and a simulated source to exercise the real dialog, including deferred setup, one-session use, mismatch handling, saved choices, default focus, cancellation, missing files and reset. It does not open the system picker or verify original image decoding.
+
+## Windows regression results
+
+The MinGW-w64 x86 tests passed on isolated desktops in Windows 11 Pro build 26300 and Wine 10. Windows reported 96 logical DPI. Run the optional `test_art_setup` target's executable there to check the per-user dialog with simulated files. On Windows the original test binary returned error 740 before launch. Its new MinGW manifest requests the caller's existing privileges (`asInvoker`), and the test passed without elevation.
+
+**MSN Messenger and Windows Live Messenger**
+
+The new [sign-in fixture](../tests/test_sign_in.cpp) ran all five x86 clients using `--built-in --signon`. It verified the read-only account field and disabled password placeholder in 5.0 and 6.2, expanded and cancelled the local server view in 5.0, then cancelled, reopened and confirmed 6.2. It resized the 7.5, 8.5 and 2009 windows, checked 7, 7 and 4 status choices, selected Busy and sent Enter to the Sign In button. From 6.2 onward it verified that the roster appeared and that signing out returned to the form.
+
+Build the optional `test_sign_in` target. Run `test_sign_in.exe` next to the five rebuilt programs. Windows confirmed all three Busy menu check marks. In Wine 10 the parent process could not read the child menu. The test reported three explicit skips there, while checking the selected value and its reset after sign-out. The separate noninteractive reader tests also passed for all five matching local artwork files on Windows.
+
+These checks drive controls with window messages. The gallery still shows Wine. A native visual comparison, physical keyboard and mouse tests, the system file picker and high DPI remain open.

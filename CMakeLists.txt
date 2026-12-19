@@ -118,10 +118,20 @@ endif()
 
 # Optional interactive regression fixture. No original media required.
 if(WIN32)
+    add_executable(test_sign_in EXCLUDE_FROM_ALL tests/test_sign_in.cpp)
+    add_dependencies(test_sign_in msnmsgr msn62 msn75 wlm85 wlm2009)
+    target_link_libraries(test_sign_in PRIVATE user32)
+    if(MINGW)
+        target_link_options(test_sign_in PRIVATE -static)
+    endif()
+
     add_executable(test_art_setup EXCLUDE_FROM_ALL tests/test_art_setup.cpp)
     target_include_directories(test_art_setup PRIVATE src/client)
     target_link_libraries(test_art_setup PRIVATE user32 comdlg32 advapi32)
     if(MINGW)
+        # This per-user dialog fixture needs no installer privileges.
+        target_sources(test_art_setup PRIVATE tests/test_art_setup.rc)
+        target_include_directories(test_art_setup PRIVATE tests)
         target_link_options(test_art_setup PRIVATE -static)
     endif()
 endif()
