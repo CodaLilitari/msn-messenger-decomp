@@ -31,7 +31,7 @@ Run `msn75.exe --preview` to open an offline contact list, conversation and aler
 |---|---|---|
 | ![5.0 offline](docs/screenshots/desktop-msnmsgr.png) | ![7.5 offline](docs/screenshots/desktop-msn75.png) | ![2009 offline](docs/screenshots/desktop-wlm2009.png) |
 
-[Current desktop views](docs/GUI.md#current-desktop-captures) · [Earlier protocol demonstrations](docs/SCREENSHOTS.md)
+[Current desktop views](docs/GUI.md#desktop-captures) · [Emoticon picker](docs/GUI.md#insert-an-emoticon) · [Release and screen parity checklist](docs/GUI_PARITY.md) · [Earlier protocol demonstrations](docs/SCREENSHOTS.md)
 
 ## Clean-Room & Legal Policy
 - **Zero original Microsoft binaries, installers, WAV sounds, GIFs/PNGs, Winks, or copyrighted localization strings are committed to this repository.**

@@ -1,6 +1,7 @@
 #pragma once
 #include "contact_view.h"
 #include "messenger_setup.h"
+#include "emoticon_picker.h"
 
 namespace messenger {
 struct Conversation {
@@ -14,6 +15,10 @@ struct Conversation {
     static constexpr int inset=era==50 ? 155 : scene ? 16 : 131;
 
     static LRESULT CALLBACK typing(HWND edit,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR) {
+        if (msg==WM_SYSKEYDOWN && wp==VK_DOWN) {
+            SendMessage(GetParent(edit),WM_COMMAND,smileId,0);
+            return 0;
+        }
         if (msg==WM_CHAR && wp==VK_RETURN && !(GetKeyState(VK_SHIFT)&0x8000)) {
             SendMessage(GetParent(edit),WM_COMMAND,sendId,0);
             return 0;
@@ -170,22 +175,16 @@ struct Conversation {
             SendMessageA(log,EM_REPLACESEL,FALSE,reinterpret_cast<LPARAM>(line.c_str()));
             SendMessage(log,EM_SCROLLCARET,0,0);
             SetFocus(input);
-        } else if(cmd==smileId || cmd==fontId) {
+        } else if(cmd==smileId) {
+            EmoticonPicker::show(w,GetDlgItem(w,smileId),input);
+        } else if(cmd==fontId) {
             RECT anchor{}; GetWindowRect(GetDlgItem(w,cmd),&anchor);
             HMENU menu=CreatePopupMenu();
-            if (cmd==smileId) {
-                AppendMenuA(menu,MF_STRING,1,"Smile    :-)");
-                AppendMenuA(menu,MF_STRING,2,"Wink     ;-)");
-                AppendMenuA(menu,MF_STRING,3,"Thumbs up    (Y)");
-            } else {
-                AppendMenuA(menu,MF_STRING,1,"Regular");
-                AppendMenuA(menu,MF_STRING,2,"Bold");
-            }
+            AppendMenuA(menu,MF_STRING,1,"Regular");
+            AppendMenuA(menu,MF_STRING,2,"Bold");
             int choice=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_LEFTALIGN,anchor.left,anchor.bottom,0,w,nullptr);
             DestroyMenu(menu);
-            if (choice && cmd==smileId)
-                SendMessageA(input,EM_REPLACESEL,TRUE,reinterpret_cast<LPARAM>(choice==1 ? ":-)" : choice==2 ? ";)" : "(Y)"));
-            if (choice && cmd==fontId)
+            if (choice)
                 SendMessage(input,WM_SETFONT,reinterpret_cast<WPARAM>(choice==1 ? fonts().body : fonts().bold),TRUE);
             SetFocus(input);
         } else if (cmd==chooseArtId) chooseArtwork(w,true);

@@ -19,6 +19,20 @@ After the Win32 build, run any of the following from the build directory.
 
 Expand or collapse contact groups with their tree controls. Double-click a person or use Enter to open that conversation. Type into the Windows Live search box to filter the local roster by name or address. Enter opens a match. The compose field accepts Shift+Enter for a line break and Enter to append a local message. The smiley inserts text, the font menu changes input weight and the nudge button adds a transcript event from 7.5 onward. No contact is notified.
 
+## Insert an emoticon
+
+Click the smiley in a conversation or press **Alt+Down** while typing. In MSN 5.0 through 7.5, **Actions → Insert an Emoticon** also opens the grid. Move the pointer over an image or navigate with the arrow keys to read its name and shortcut. Click, press Enter or press Space to insert the shortcut at the caret or replace selected text. Escape cancels. From 7.5 onward the chooser also lists recent picks for this run, shared between conversations.
+
+| MSN Messenger 5.0 | MSN Messenger 6.2 |
+| --- | --- |
+| ![5.0 six-column picker](screenshots/desktop-msnmsgr-emoticons.png) | ![6.2 ten-column picker](screenshots/desktop-msn62-emoticons.png) |
+| MSN Messenger 7.5 | Windows Live Messenger 8.5 |
+| ![7.5 recently used row](screenshots/desktop-msn75-emoticons.png) | ![8.5 eleven-column picker](screenshots/desktop-wlm85-emoticons.png) |
+
+![Windows Live Messenger 2009 picker above the lower toolbar](screenshots/desktop-wlm2009-emoticons.png)
+
+These offline previews use built-in artwork. The [picker](../src/client/emoticon_picker.h) supports 30 shortcuts from the [local shortcut table](../src/core/emoticons.cpp). Selected artwork supplies the corresponding 19 × 19 image cells. The composer and transcript still show text shortcuts. See the [per-screen checklist](GUI_PARITY.md) for layout evidence and outstanding differences.
+
 ## Change your status and organize contacts
 
 Click the status line beside your picture or use **File → My Status** in MSN Messenger and **File → Status** in Windows Live. The same checked menu opens either way. The display changes locally until the program exits. In 2009 the colored border on your picture also changes in open conversations.
@@ -96,6 +110,8 @@ The 6.2 and 7.5 chat toolbar positions follow their respective UIFILE 920 image 
 The original installation remains the user's own local reference. Keep original files, images and captures showing them out of the project and distributions.
 
 ## Verification
+
+The five x86 previews opened the picker with Alt+Down, inserted Laugh with Right and Enter and reopened from the smiley button. Escape dismissed the popup. A second mouse selection replaced the highlighted shortcut with Smile. In the 2009 preview, the keyboard check also covered opening the popup under a stationary pointer. For each matching local file the image cells differed from the built-in display. These are sampled interaction and rendering checks. They do not cover every shortcut or a full recent list.
 
 The menu tests used the five x86 previews in a 934 × 660 Wine virtual desktop under Xvfb, with the default 96-DPI profile and the clients' Tahoma and Segoe UI font requests. Font substitution can affect text widths. Clicking the profile and using the menu keys produced seven distinct header renderings in each of the first four versions and four in 2009. Returning to the default restored the initial header pixels. In 2009 the open conversation frame changed and returned to its initial appearance with built-in and matching local artwork.
 

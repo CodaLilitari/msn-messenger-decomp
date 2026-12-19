@@ -163,7 +163,7 @@ inline HICON windowIcon() {
 }
 
 inline void icon(HDC dc,int x,int y,Icon type) {
-    if (type==Smiley && artwork.faces.drawFirstFace(dc,x-1,y-1)) return;
+    if (type==Smiley && artwork.faces.drawFace(dc,x-1,y-1)) return;
     const COLORREF gold=RGB(247,169,22),dark=RGB(84,108,153);
     switch(type) {
     case Person: buddy(dc,x,y,18,Online); break;

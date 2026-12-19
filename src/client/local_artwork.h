@@ -127,10 +127,10 @@ struct LocalImage {
         int w=image->GetWidth(),h=image->GetHeight();
         return draw(dc,centerX-w/2,centerY-h/2,w,h);
     }
-    bool drawFirstFace(HDC dc,int x,int y) const {
-        if (!image) return false;
+    bool drawFace(HDC dc,int x,int y,UINT index=0) const {
+        if (!image || index>=image->GetWidth()/19) return false;
         Gdiplus::Graphics g(dc);
-        return g.DrawImage(image.get(),Gdiplus::Rect(x,y,19,19),0,0,19,19,Gdiplus::UnitPixel)
+        return g.DrawImage(image.get(),Gdiplus::Rect(x,y,19,19),19*index,0,19,19,Gdiplus::UnitPixel)
                 ==Gdiplus::Ok;
     }
 };
