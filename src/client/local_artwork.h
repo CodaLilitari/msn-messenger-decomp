@@ -1,7 +1,7 @@
 #pragma once
 
 // Opt-in, read-only compatibility with a specific locally owned release.
-// No path discovery, resource export, registry persistence or third-party code execution.
+// Only the separate setup dialog remembers a path. This loader never exports files.
 #include <windows.h>
 #include <shellapi.h>
 #include <wincrypt.h>
@@ -13,7 +13,7 @@
 namespace messenger {
 
 struct Options {
-    bool demo=false,preview=false,signon=false,check=false;
+    bool demo=false,preview=false,signon=false,check=false,explicitSource=false,builtIn=false;
     std::wstring artwork;
     Options() {
         int count=0;
@@ -24,7 +24,9 @@ struct Options {
             if (flag==L"--preview") preview=true;
             if (flag==L"--demo") demo=true;
             if (flag==L"--signon") signon=true;
+            if (flag==L"--built-in") builtIn=true;
             if (flag==L"--artwork" || flag==L"--check-artwork") {
+                explicitSource=true;
                 check=flag==L"--check-artwork";
                 if (i+1<count) artwork=args[++i];
             }
@@ -70,6 +72,30 @@ inline bool matchesBuild(HANDLE file) {
     return result==artworkDigest();
 }
 
+// This function only opens the user-selected file for reading. A successful
+// caller owns the verified handle, keeping writes blocked until it is closed.
+inline HANDLE openMatchingFile(const std::wstring &path) {
+    if (path.size()<4 || path[1]!=L':' || (path[2]!=L'\\' && path[2]!=L'/'))
+        return INVALID_HANDLE_VALUE;
+    wchar_t drive[]={path[0],L':',L'\\',0};
+    UINT kind=GetDriveTypeW(drive);
+    if (kind!=DRIVE_FIXED && kind!=DRIVE_REMOVABLE && kind!=DRIVE_CDROM) return INVALID_HANDLE_VALUE;
+    HANDLE file=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,
+                            OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if (file!=INVALID_HANDLE_VALUE && !matchesBuild(file)) {
+        CloseHandle(file);
+        return INVALID_HANDLE_VALUE;
+    }
+    return file;
+}
+
+inline bool validateArtwork(const std::wstring &path) {
+    auto file=openMatchingFile(path);
+    if (file==INVALID_HANDLE_VALUE) return false;
+    CloseHandle(file);
+    return true;
+}
+
 struct LocalImage {
     IStream *stream=nullptr;
     std::unique_ptr<Gdiplus::Image> image;
@@ -96,44 +122,79 @@ struct LocalImage {
         Gdiplus::Graphics g(dc);
         return g.DrawImage(image.get(),x,y,w,h)==Gdiplus::Ok;
     }
+    bool drawNative(HDC dc,int centerX,int centerY) const {
+        if (!image) return false;
+        int w=image->GetWidth(),h=image->GetHeight();
+        return draw(dc,centerX-w/2,centerY-h/2,w,h);
+    }
+    bool drawFirstFace(HDC dc,int x,int y) const {
+        if (!image) return false;
+        Gdiplus::Graphics g(dc);
+        return g.DrawImage(image.get(),Gdiplus::Rect(x,y,19,19),0,0,19,19,Gdiplus::UnitPixel)
+                ==Gdiplus::Ok;
+    }
 };
 
 struct LocalArtwork {
     ULONG_PTR token=0;
     HICON icon=nullptr;
-    LocalImage banner,remote,self;
+    LocalImage banner,remote,self,group,faces,logo;
+    LocalImage toolbar[6];
+    LocalImage song,mail,space,today,add;
     void shutdown() {
         clear();
         if (token) Gdiplus::GdiplusShutdown(token);
         token=0;
     }
     void clear() {
-        banner.clear();remote.clear();self.clear();
+        banner.clear();remote.clear();self.clear();group.clear();faces.clear();logo.clear();
+        for (auto &image : toolbar) image.clear();
+        song.clear();mail.clear();space.clear();today.clear();add.clear();
         if (icon) DestroyIcon(icon);
         icon=nullptr;
     }
     bool load(const std::wstring &path) {
-        if (path.size()<4 || path[1]!=L':' || (path[2]!=L'\\' && path[2]!=L'/')) return false;
-        wchar_t drive[]={path[0],L':',L'\\',0};
-        UINT kind=GetDriveTypeW(drive);
-        if (kind!=DRIVE_FIXED && kind!=DRIVE_REMOVABLE && kind!=DRIVE_CDROM) return false;
-        HANDLE file=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+        HANDLE file=openMatchingFile(path);
         if (file==INVALID_HANDLE_VALUE) return false;
-        // Keep the source locked against changes during the digest check and resource reads.
-        auto source=matchesBuild(file) ? LoadLibraryExW(path.c_str(),nullptr,
-            LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE|LOAD_LIBRARY_AS_IMAGE_RESOURCE) : nullptr;
+        auto source=LoadLibraryExW(path.c_str(),nullptr,
+            LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE|LOAD_LIBRARY_AS_IMAGE_RESOURCE);
         CloseHandle(file);
         if (!source) return false;
         icon=static_cast<HICON>(LoadImageW(source,MAKEINTRESOURCEW(1),IMAGE_ICON,16,16,0));
         Gdiplus::GdiplusStartupInput input;
-        // The 2009 profile uses a Win32 icon only. No bitmap decoder is needed.
-        bool ok=icon && (MSN_TARGET_ERA==2009 || Gdiplus::GdiplusStartup(&token,&input,nullptr)==Gdiplus::Ok);
-        if (MSN_TARGET_ERA<=75) ok=ok && banner.read(source,L"GIF",415,237,50);
-        if (MSN_TARGET_ERA==62 || MSN_TARGET_ERA==75)
-            ok=ok && remote.read(source,L"PNG",298,96,96) && self.read(source,L"PNG",299,96,96);
-        if (MSN_TARGET_ERA==85)
+        bool ok=icon && Gdiplus::GdiplusStartup(&token,&input,nullptr)==Gdiplus::Ok;
+        if (MSN_TARGET_ERA<=75) {
+            ok=ok && banner.read(source,L"GIF",415,237,50) &&
+                faces.read(source,L"PNG",727,MSN_TARGET_ERA==50 ? 893 : 1501,19);
+        } else {
+            ok=ok && banner.read(source,MAKEINTRESOURCEW(4000),1472,234,60) &&
+                faces.read(source,MAKEINTRESOURCEW(4000),202,MSN_TARGET_ERA==85 ? 1843 : 1520,19);
+        }
+        if (MSN_TARGET_ERA==62 || MSN_TARGET_ERA==75) {
+            ok=ok && remote.read(source,L"PNG",298,96,96) && self.read(source,L"PNG",299,96,96) &&
+                logo.read(source,L"PNG",1041,50,21);
+            // Native toolbar order from each release's UIFILE 920.
+            struct Glyph { int id; UINT w,h; };
+            constexpr Glyph msn62[]={{808,32,29},{810,31,29},{812,23,29},{811,31,29},{809,34,29}};
+            constexpr Glyph msn75[]={{808,32,29},{811,31,29},{813,45,29},{812,28,27},{809,32,29},{810,32,29}};
+            for (int i=0;i<(MSN_TARGET_ERA==62 ? 5 : 6);++i) {
+                auto g=MSN_TARGET_ERA==62 ? msn62[i] : msn75[i];
+                ok=ok && toolbar[i].read(source,L"PNG",g.id,g.w,g.h);
+            }
+        }
+        if (MSN_TARGET_ERA==75) {
+            ok=ok && song.read(source,L"PNG",2044,15,11) && mail.read(source,L"PNG",1091,17,14) &&
+                space.read(source,L"PNG",2006,16,16) && today.read(source,L"PNG",1092,18,16) &&
+                add.read(source,L"PNG",1096,20,20);
+        }
+        if (MSN_TARGET_ERA==85) {
             ok=ok && remote.read(source,MAKEINTRESOURCEW(4000),234,96,96) &&
                      self.read(source,MAKEINTRESOURCEW(4000),235,96,96);
+        }
+        if (MSN_TARGET_ERA==2009) {
+            ok=ok && remote.read(source,MAKEINTRESOURCEW(4000),582,96,96) &&
+                group.read(source,MAKEINTRESOURCEW(4000),608,139,139);
+        }
         FreeLibrary(source);
         if (!ok) clear();
         return ok;

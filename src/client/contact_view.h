@@ -26,7 +26,7 @@ struct ContactView {
     std::vector<Contact> people;
     static constexpr int searchId = 903;
     static constexpr int top = era==50 ? 64 : era==62 ? 86 : era==75 ? 114 : scene ? 104 : 116;
-    static constexpr int bottom = era==50 ? 46 : era==62 ? 66 : era==75 ? 96 : scene ? 96 : 112;
+    static constexpr int bottom = era==50 ? 58 : era==62 ? 66 : era==75 ? 96 : scene ? 142 : 116;
     static constexpr int left = live || era==50 ? 6 : 36;
 
     void create(HWND parent,int number) {
@@ -158,9 +158,11 @@ struct ContactView {
             icon(dc,12,45,Mail);
             label(dc,{35,42,w-4,top},"Go to my e-mail inbox",blue,fonts().link);
         } else if (live) {
-            gradient(dc,{0,0,w,18},scene ? RGB(61,174,223) : RGB(58,142,171),
-                    scene ? RGB(146,217,240) : RGB(194,221,211));
-            gradient(dc,{0,18,w,top-30},scene ? RGB(146,217,240) : RGB(194,221,211),white);
+            if (scene) sceneHeader(dc,w,top-30);
+            else {
+                gradient(dc,{0,0,w,18},RGB(58,142,171),RGB(194,221,211));
+                gradient(dc,{0,18,w,top-30},RGB(194,221,211),white);
+            }
             photo(dc,9,9,52,true,state);
             label(dc,{70,6,w-8,30},name+" ("+status+")",ink,scene ? fonts().title : fonts().bold);
             label(dc,{70,30,w-7,48},"<Enter a personal message>",ink);
@@ -174,19 +176,29 @@ struct ContactView {
         } else {
             gradient(dc,{0,0,w,14},RGB(201,215,245),white);
             gradient(dc,{0,14,w,top-22},white,RGB(207,220,243));
-            label(dc,{13,1,w-5,20},"msn  Messenger",ink,fonts().bold);
+            if (artwork.logo.drawNative(dc,36,10)) label(dc,{64,1,w-5,20},"Messenger",ink,fonts().bold);
+            else label(dc,{13,1,w-5,20},"msn  Messenger",ink,fonts().bold);
             if (era==75) {
                 photo(dc,8,23,51,true,state);
                 label(dc,{68,19,w-5,41},name+" ("+status+")",ink,fonts().bold);
-                icon(dc,67,41,Mic);
+                if (!artwork.song.drawNative(dc,75,49)) icon(dc,67,41,Mic);
                 label(dc,{89,40,w-6,60},"Daft Punk - Digital Love",blue,fonts().link);
             } else {
                 buddy(dc,9,20,36,state);
                 label(dc,{52,20,w-4,41},name+" ("+status+")",ink,fonts().bold);
             }
             int y=top-49;
-            icon(dc,era==75 ? 68 : 52,y,Mail);
-            label(dc,{era==75 ? 91 : 75,y,w-4,y+19},era==75 ? "(1)     My Space      MSN Today" : "1 new e-mail message",blue);
+            if (era==75) {
+                if (!artwork.mail.drawNative(dc,76,y+9)) icon(dc,68,y,Mail);
+                label(dc,{88,y,108,y+19},"(1)",blue);
+                if (!artwork.space.drawNative(dc,119,y+9)) icon(dc,110,y,Person);
+                label(dc,{130,y,185,y+19},"My Space",blue);
+                if (!artwork.today.drawNative(dc,196,y+9)) icon(dc,187,y,Activities);
+                label(dc,{207,y,w-3,y+19},"MSN Today",blue);
+            } else {
+                icon(dc,52,y,Mail);
+                label(dc,{75,y,w-4,y+19},"1 new e-mail message",blue);
+            }
             // MSN service tabs and the contact command strip.
             int i=0;
             for (Icon tool : {Person,Mail,Game,Smiley,File,Camera,Activities}) {
@@ -198,7 +210,7 @@ struct ContactView {
                 ++i;
             }
             glass(dc,{left,top-22,w-5,top});
-            icon(dc,left+4,top-20,Person);
+            if (!artwork.add.drawNative(dc,left+12,top-11)) icon(dc,left+4,top-20,Person);
             label(dc,{left+25,top-22,w-8,top},"Add a Contact",blue);
         }
         shape(dc,{left-1,top-1,w-5,h-bottom+1},white,edge);
@@ -208,16 +220,26 @@ struct ContactView {
             label(dc,{10,y+4,w-8,y+28},"What's new",ink,fonts().bold);
             label(dc,{10,y+28,w-8,y+48},"Darkahn updated a display picture.",blue);
             label(dc,{10,y+48,w-8,y+67},"Lilitari joined Retro-Decomp Circle.",ink);
+            if (!artwork.banner.drawNative(dc,w/2,h-38)) {
+                glass(dc,{8,h-68,w-8,h-8});
+                buddy(dc,w/2-105,h-60,42,Online);
+                label(dc,{w/2-50,h-68,w-10,h-8},"Windows Live",ink,fonts().title);
+            }
         } else {
             int x=left+(w-6-left-216)/2;
             if (era==50) x=5;
             int width=era==50 ? w-10 : 216;
-            int bh=era==50 ? 34 : 52;
+            int bh=era==50 ? 46 : 52;
             if (live) {
                 label(dc,{9,y+1,w-6,y+20},"Advertisement",RGB(98,127,152));
                 y+=14;
             }
-            if (!artwork.banner.draw(dc,x,y+6,width,bh)) {
+            int center=era==50 ? w/2 : (left+w-5)/2;
+            int available=w-left-8;
+            bool banner=era==50 || available<237
+                      ? artwork.banner.draw(dc,x,y+6,width,bh)
+                      : artwork.banner.drawNative(dc,center,y+33);
+            if (!banner) {
                 shape(dc,{x,y+6,x+width,y+6+bh},white,edge);
                 buddy(dc,x+6,y+7,bh-4,Online);
                 label(dc,{x+bh+9,y+7,x+width-5,y+bh+3},live ? "Windows Live" : "msn   Messenger",ink,fonts().title);

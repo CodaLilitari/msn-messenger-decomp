@@ -15,7 +15,7 @@ After the Win32 build, run any of the following from the build directory.
 .\wlm2009.exe --preview
 ```
 
-`--preview` uses local fixtures and opens a contact list, a conversation and a notification. It takes precedence over `--demo`, the existing loopback protocol exercise. A normal launch keeps the previous startup behavior. The 5.0 account dialog exposes the endpoint under **Server**. The name is read-only and password entry and retention are disabled. **OK** updates the endpoint for that run only.
+`--preview` uses local fixtures and opens a contact list, a conversation and a notification. It takes precedence over `--demo`, the existing loopback protocol exercise. A first launch, including `--preview`, asks which artwork to use. Choose **Use built-in artwork** for the default view or **Decide later** to try it without saving a choice. The 5.0 account dialog exposes the endpoint under **Server**. The name is read-only and password entry and retention are disabled. **OK** updates the endpoint for that run only.
 
 Expand or collapse contact groups with their tree controls. Double-click a person or use Enter to open that conversation. Type into the Windows Live search box to filter the local roster by name or address. Enter opens a match. The compose field accepts Shift+Enter for a line break and Enter to append a local message. The smiley inserts text, the font menu changes input weight and the nudge button adds a transcript event from 7.5 onward. No contact is notified.
 
@@ -43,30 +43,49 @@ These are the clean builds running at 96 DPI under Wine 10. They use the built-i
 
 The references include different languages, user customization and OS themes. Native title bars and fonts follow the host. The layouts use 96-DPI pixel dimensions. GDI supplies the default drawings. Toolbars and side tabs include visual placements for commands without services. Web search, ads, mail, profile editing, media, sharing, winks and games are inactive. These programs do not supply live Messenger authentication or delivery through the GUI. The conversation log and drafts last only as long as that window. The screens are approximations of the listed releases.
 
-## Optional artwork from an existing installation
+## Choose artwork in the client
 
-Supply an absolute file path to an authorized local copy at launch. This also works on the first launch. The application reads the file as a resource, checks the exact build's SHA-256 and decodes the selected artwork in memory. It never starts the old executable or runs the DLL's entry point. No automatic download, folder scan, file export or remembered path is involved. Keep that path in a local shortcut if desired. A missing or mismatched source leaves the original GDI drawings active.
+![First launch in MSN Messenger 7.5](screenshots/desktop-msn75-choose.png)
+
+The **Choose artwork** dialog appears at first launch for each version. To reopen it from a contact window, choose **Help → Artwork…** or press **Alt+H**, then **W**. The same menu is available in the 5.0, 6.2 and 7.5 conversation windows.
+
+1. Choose **Use built-in artwork** to keep the client-drawn pictures. No original files are needed.
+2. To use artwork from an authorized installation, paste the full path to the matching English file below, or select it with **Browse**. Choose **Use selected artwork**. The client checks the exact release before accepting the path.
+3. With **Remember** checked, the client stores the path or built-in choice in this Windows user's registry under `HKCU\Software\CodaLilitari\ClassicClients\Artwork`, separately for each version. Clear **Remember** to be asked again next time. **Decide later** uses the built-in pictures for this launch. A change made from Help takes effect on the next launch. Choose **Reset and ask on next launch** there to forget a saved choice.
+
+If a remembered file goes missing or changes, the dialog offers a replacement. The client only reads the selected file. It never starts the old program, calls the DLL entry point, searches for an installation or writes the images to disk. The selected images stay in memory until shutdown.
+
+### Command-line overrides
+
+Use `--built-in` or `--artwork` to bypass the dialog for one run without changing the saved choice. A mismatched command-line source falls back to the client drawings. The file must be on a fixed, removable or optical drive with a Windows drive letter. The loopback demo and artwork check also bypass setup.
 
 ```powershell
+.\msn75.exe --preview --built-in
 .\msn75.exe --check-artwork "D:\Messenger 7.5\msnmsgr.exe"
 .\msn75.exe --preview --artwork "D:\Messenger 7.5\msnmsgr.exe"
 .\wlm85.exe --preview --artwork "D:\Windows Live 8.5\msgsres.dll"
 ```
 
-`--check-artwork` exits before opening windows. Exit code 0 indicates the expected digest, icon and any required image dimensions matched. Exit code 1 indicates rejection. The [loader](../src/client/local_artwork.h) contains the exact file digests for the English references below.
+`--check-artwork` exits before opening windows. Exit code 0 indicates the expected SHA-256 digest, icon and required image dimensions matched. Exit code 1 indicates rejection. The [loader](../src/client/local_artwork.h) contains the exact file digests for the English references below.
 
 | Program | Required matching file | Selected resources |
 | --- | --- | --- |
-| msnmsgr | 5.0.0540 msnmsgr.exe | Group icon 1 and GIF 415 |
-| msn62 | 6.2.0205 msnmsgr.exe | Group icon 1, GIF 415 and PNG 298 and 299 |
-| msn75 | 7.5.0324 msnmsgr.exe | Group icon 1, GIF 415 and PNG 298 and 299 |
-| wlm85 | 8.5.1302 msgsres.dll | Group icon 1 and resource type 4000 entries 234 and 235 |
-| wlm2009 | 14.0.8117 msgsres.dll | Group icon 1 only |
+| msnmsgr | 5.0.0540 msnmsgr.exe | Group icon 1, GIF 415 and PNG 727 |
+| msn62 | 6.2.0205 msnmsgr.exe | Group icon 1, GIF 415, PNG 298–299, 727, 808–812 and 1041 |
+| msn75 | 7.5.0324 msnmsgr.exe | Group icon 1, GIF 415, PNG 298–299, 727, 808–813, 1041, 1091–1092, 1096, 2006 and 2044 |
+| wlm85 | 8.5.1302 msgsres.dll | Group icon 1 and resource type 4000 entries 202, 234, 235 and 1472 |
+| wlm2009 | 14.0.8117 msgsres.dll | Group icon 1 and resource type 4000 entries 202, 582, 608 and 1472 |
+
+The 6.2 and 7.5 chat toolbar positions follow their respective UIFILE 920 image references. The 7.5 mail, space, today, add-contact and song icons use UIFILE 923 associations. The Windows Live clients use the 234 × 60 banner. The 2009 release uses a common default user tile for both people and a separate group picture when a group conversation opens. The smiley button uses the first frame of each version's face strip. Other artwork and service controls remain approximations.
 
 The original installation remains the user's own local reference. Keep original files, images and captures showing them out of the project and distributions.
 
 ## Verification
 
-The Windows resource checks also passed with the five matching local files. The 2009 executable uses only a native icon. It skips GDI+ startup after a Windows test timed out on exit. The other clients release image resources and shut down GDI+ before returning from WinMain.
+All five programs release decoded images and shut down GDI+ before returning from WinMain. The first-run and Help dialogs were exercised separately in an isolated Wine profile for all five versions. In 7.5 and 2009, saving a matching local file and relaunching changed the rendered toolbar or user tile and banner. The 2009 group view also changed the picture. Pixel checks of these areas returned to baseline with `--built-in`. The tests used the path text box and never opened a native file picker.
 
 The five x86 programs were built using CMake, Ninja and MinGW-w64. Each ran with `--preview` under Wine 10 in an isolated Xvfb desktop. The 5.0 sign-in view was also inspected. In 7.5, Enter appended a message, Nudge added its own line and a double-click on Lilitari opened an independent conversation. The 2009 filter reduced the list to Wren, and Enter opened Wren's chat with an away-colored frame. The artwork check accepted all five matching files and rejected a 6.2 file supplied to 7.5 and an absent file. These checks covered local UI and resource loading. Native Windows rendering and live network operations remain unverified in this pass.
+
+### Artwork setup regression test
+
+Build the optional Win32 target `test_art_setup` and run `test_art_setup.exe` on an isolated desktop. It uses a temporary test preference and a simulated source to exercise the real dialog, including deferred setup, one-session use, mismatch handling, saved choices, default focus, cancellation, missing files and reset. It does not open the system picker or verify original image decoding.

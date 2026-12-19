@@ -1,5 +1,6 @@
 #pragma once
 #include "contact_view.h"
+#include "messenger_setup.h"
 
 namespace messenger {
 struct Conversation {
@@ -81,7 +82,7 @@ struct Conversation {
             gradient(dc,{0,height/2,width,height},white,live ? RGB(227,241,247) : RGB(218,228,246));
             int x=scene ? 17 : right+11;
             if (scene) {
-                gradient(dc,{0,0,width,100},RGB(36,161,210),white);
+                sceneHeader(dc,width,100);
                 label(dc,{left,42,width-7,71},recipient.name,ink,fonts().title);
                 label(dc,{left,70,width-7,96},recipient.address);
                 label(dc,{15,0,width-5,30},"Photos     Files     Video     Call     Games     Activities     Invite     Block",ink);
@@ -94,18 +95,20 @@ struct Conversation {
                 for(int i=0;i<(live ? 7 : era==62 ? 5 : 6);++i) {
                     auto a=actions[i];
                     int len=live ? 36 : a.span;
-                    icon(dc,start+len/2-9,live ? 11 : 8,a.icon);
-                    if (!live) label(dc,{start,26,start+len,48},a.name,ink,fonts().body,DT_CENTER);
+                    if (live || !artwork.toolbar[i].drawNative(dc,start+len/2,16))
+                        icon(dc,start+len/2-9,live ? 11 : 8,a.icon);
+                    if (!live) label(dc,{start,30,start+len,50},a.name,ink,fonts().body,DT_CENTER);
                     start+=len;
                 }
                 if(!live) {
-                    label(dc,{width-69,0,width-14,28},"msn",ink,fonts().title,DT_RIGHT);
+                    if (!artwork.logo.drawNative(dc,width-36,12))
+                        label(dc,{width-69,0,width-14,28},"msn",ink,fonts().title,DT_RIGHT);
                     shape(dc,{left,58,right,top+6},RGB(236,242,255),edge,8);
                     label(dc,{left+6,58,right-25,top},"To:  "+recipient.name,ink,fonts().bold);
                     icon(dc,right-22,60,Camera);
                 }
             }
-            photo(dc,x,scene ? 42 : live ? 49 : 58,104,false,recipient.state);
+            photo(dc,x,scene ? 42 : live ? 49 : 58,104,false,recipient.state,recipient.address.empty());
             int mine=era==62 ? 62 : 98;
             photo(dc,x+(104-mine)/2,height-32-mine,mine,true,Online);
             arrow(dc,x+95,height-26);
@@ -185,7 +188,8 @@ struct Conversation {
             if (choice && cmd==fontId)
                 SendMessage(input,WM_SETFONT,reinterpret_cast<WPARAM>(choice==1 ? fonts().body : fonts().bold),TRUE);
             SetFocus(input);
-        } else if (cmd==401) DestroyWindow(w);
+        } else if (cmd==chooseArtId) chooseArtwork(w,true);
+        else if (cmd==401) DestroyWindow(w);
         else if (cmd==402) SendMessage(input,WM_PASTE,0,0);
         else if (cmd==403) SendMessage(log,EM_SETSEL,0,-1);
     }
@@ -244,7 +248,7 @@ inline HWND openChat(const char *className,const Contact &c,const std::string &s
         if(era==50) menuItem(menu,"&View",403,"Select &All");
         menuItem(menu,"&Actions",Conversation::smileId,"Insert an &Emoticon");
         if(era!=50) menuItem(menu,"&Tools",Conversation::fontId,"&Font");
-        menuItem(menu,"&Help",0,"Help");
+        menuItem(menu,"&Help",chooseArtId,"Art&work...");
     }
     auto title=c.name+(era==85 ? "" : " - Conversation");
     auto w=CreateWindowExA(0,className,title.c_str(),WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,

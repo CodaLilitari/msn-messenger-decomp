@@ -27,6 +27,7 @@
 #endif
 
 #include "conversation_view.h"
+#include "messenger_setup.h"
 
 namespace {
 
@@ -254,6 +255,7 @@ LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     if (auto c=contacts.selected(TreeView_GetChild(contacts.tree,first))) OpenChat(*c);
                 }
             }
+            if (LOWORD(wParam)==chooseArtId) chooseArtwork(hwnd,true);
             if (LOWORD(wParam)==6)
                 MessageBoxA(hwnd,msn::eras::get_era_profile(TargetEraId()).versionString,
                             "About Messenger",MB_OK|MB_ICONINFORMATION);
@@ -273,7 +275,10 @@ HMENU BuildMenu() {
     menuItem(menu,"&Contacts",0,"&Add a Contact...");
     menuItem(menu,"&Actions",4,"Send an &Instant Message...");
     menuItem(menu,"&Tools",0,"&Options...");
-    menuItem(menu,"&Help",6,"&About Messenger...");
+    auto help=CreatePopupMenu();
+    AppendMenuA(help,MF_STRING,chooseArtId,"Art&work...");
+    AppendMenuA(help,MF_STRING,6,"&About Messenger...");
+    AppendMenuA(menu,MF_POPUP,reinterpret_cast<UINT_PTR>(help),"&Help");
     return menu;
 }
 
@@ -282,7 +287,7 @@ HMENU BuildMenu() {
 int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
     g_app.hInst = hInst;
     const messenger::Options options;
-    const messenger::ArtworkSession art(options.artwork);
+    const messenger::ArtworkSession art(messenger::initialArtwork(options));
     if (options.check) return art.loaded ? 0 : 1;
     preview=options.preview;
     g_app.demoMode=options.demo;

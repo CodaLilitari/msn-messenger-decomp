@@ -7,6 +7,12 @@ Binary-verified clean-room reverse engineering, decompilation, and modernized C/
 
 ![MSN & Windows Live Messenger 6-Era Clean-Room Lineage](docs/screenshots/eras-evolution.png)
 
+## First launch
+
+Open the rebuilt desktop client. Choose **Browse** and **Use selected artwork** to read matching files from your own copy, **Use built-in artwork** to continue without them, or **Decide later**. Revisit **Help → Artwork** to change the next launch or reset the saved choice. No script is required. [See supported files and screenshots](docs/GUI.md).
+
+**For contributors** — [Release-specific GUI parity](AGENTS.md) is a standing requirement. Document the original screen, verify the running client and identify remaining differences.
+
 ## Highlights
 - **6 unmodified retail eras reverse-engineered & hash-verified (`2002` – `2012`):** `5.0.0540` (`MSNP8`), `6.2.0205` (`MSNP10`), `7.5.0324` (`MSNP12`), `8.5.1302` (`MSNP15`), `14.0.8117` / WLM 2009 (`MSNP18`), and `16.4.3528` / WLM 2012 (`MSNP21`).
 - **11 standalone Win32 x86 binaries + portable CLI building cleanly** (statically linked MinGW-w64 runtime + MSVC/CMake):
@@ -25,7 +31,7 @@ Run `msn75.exe --preview` to open an offline contact list, conversation and aler
 |---|---|---|
 | ![5.0 offline](docs/screenshots/desktop-msnmsgr.png) | ![7.5 offline](docs/screenshots/desktop-msn75.png) | ![2009 offline](docs/screenshots/desktop-wlm2009.png) |
 
-[All six current views](docs/GUI.md#current-desktop-captures) · [Earlier protocol demonstrations](docs/SCREENSHOTS.md)
+[Current desktop views](docs/GUI.md#current-desktop-captures) · [Earlier protocol demonstrations](docs/SCREENSHOTS.md)
 
 ## Clean-Room & Legal Policy
 - **Zero original Microsoft binaries, installers, WAV sounds, GIFs/PNGs, Winks, or copyrighted localization strings are committed to this repository.**

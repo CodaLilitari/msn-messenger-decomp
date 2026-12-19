@@ -21,6 +21,7 @@
 
 #define MSN_TARGET_ERA 50
 #include "conversation_view.h"
+#include "messenger_setup.h"
 
 namespace {
 
@@ -373,6 +374,7 @@ HMENU BuildMainMenu() {
     AppendMenuA(hAct, MF_GRAYED, kIdmActionAdd,    "&Add a Contact...");
 
     HMENU hHelp = CreatePopupMenu();
+    AppendMenuA(hHelp, MF_STRING, messenger::chooseArtId, "Art&work...");
     AppendMenuA(hHelp, MF_STRING, kIdmHelpAbout, "&About MSN Messenger...");
 
     AppendMenuA(hRoot, MF_POPUP, reinterpret_cast<UINT_PTR>(hFile),   "&File");
@@ -469,6 +471,9 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     else if (!contacts.people.empty()) OpenChat(contacts.people.front());
                     else ShowSignOnWindow(340, 80);
                     return 0;
+                case chooseArtId:
+                    chooseArtwork(hwnd,true);
+                    return 0;
                 case kIdmHelpAbout:
                     MessageBoxA(hwnd, "MSN Messenger 5.0 (5.0.0540) Clean-Room Decomp\nEscargot MSNP8 + WinHTTP TLS 1.2/1.3", "About MSN Messenger", MB_OK | MB_ICONINFORMATION);
                     return 0;
@@ -493,7 +498,7 @@ int WINAPI WinMain(HINSTANCE hInstance,
                    int nCmdShow) {
     g_module.hInstance = hInstance;
     const messenger::Options options;
-    const messenger::ArtworkSession art(options.artwork);
+    const messenger::ArtworkSession art(messenger::initialArtwork(options));
     if (options.check) return art.loaded ? 0 : 1;
     preview=options.preview;
     g_module.demoMode=options.demo;

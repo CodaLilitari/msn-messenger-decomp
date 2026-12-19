@@ -62,6 +62,22 @@ inline void gradient(HDC dc, RECT r, COLORREF top, COLORREF bottom) {
     for (int y=r.top;y<r.bottom;++y)
         fill(dc,{r.left,y,r.right,y+1},mix(top,bottom,100*(y-r.top)/(r.bottom-r.top)));
 }
+// The 2009 scene fades into the contact list. Draw the shallow crossing highlights
+// at the available width so maximizing the window doesn't stretch a bitmap.
+inline void sceneHeader(HDC dc,int width,int height) {
+    for (int y=0;y<height;++y) {
+        int progress=100*y/height;
+        auto base=mix(RGB(29,151,210),RGB(244,251,255),int(std::sqrt(progress*100.0)));
+        fill(dc,{0,y,width,y+1},base);
+        int a=width*(15+progress/2)/100;
+        int b=width*(95-progress/2)/100;
+        int c=width*(67+progress/3)/100;
+        fill(dc,{a,y,b,y+1},mix(base,white,13));
+        fill(dc,{b,y,c,y+1},mix(base,white,20));
+        int x=width*(99-progress/3)/100;
+        fill(dc,{x,y,width,y+1},mix(base,white,17));
+    }
+}
 inline void glass(HDC dc, RECT r) {
     int m=(r.top+r.bottom)/2;
     gradient(dc,{r.left,r.top,r.right,m},white,live ? RGB(229,244,248) : RGB(230,236,250));
@@ -147,6 +163,7 @@ inline HICON windowIcon() {
 }
 
 inline void icon(HDC dc,int x,int y,Icon type) {
+    if (type==Smiley && artwork.faces.drawFirstFace(dc,x-1,y-1)) return;
     const COLORREF gold=RGB(247,169,22),dark=RGB(84,108,153);
     switch(type) {
     case Person: buddy(dc,x,y,18,Online); break;
@@ -193,14 +210,15 @@ inline void icon(HDC dc,int x,int y,Icon type) {
 }
 
 // Two offline, procedurally drawn landscape pictures stand in for user-supplied photos.
-inline void photo(HDC dc,int x,int y,int n,bool self,Presence state) {
+inline void photo(HDC dc,int x,int y,int n,bool self,Presence state,bool group=false) {
+    if (group && artwork.group.draw(dc,x-6,y-6,n+12,n+12)) return;
     auto rim=scene ? color(state) : edge;
     shape(dc,{x+1,y+2,x+n+1,y+n+2},edge,edge,10);
     shape(dc,{x,y,x+n,y+n},white,rim,10);
     if (scene) shape(dc,{x+1,y+1,x+n-1,y+n-1},mix(rim,white,23),rim,9);
     int pad=scene ? 5 : 4;
     x+=pad; y+=pad; n-=2*pad;
-    if ((self ? artwork.self : artwork.remote).draw(dc,x,y,n,n)) return;
+    if ((self && !scene ? artwork.self : artwork.remote).draw(dc,x,y,n,n)) return;
     RECT r{x,y,x+n,y+n};
     gradient(dc,r,self ? RGB(37,115,196) : RGB(100,75,161),self ? white : RGB(255,209,135));
     int saved=SaveDC(dc);
