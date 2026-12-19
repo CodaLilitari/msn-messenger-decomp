@@ -102,9 +102,10 @@ struct LocalArtwork {
     ULONG_PTR token=0;
     HICON icon=nullptr;
     LocalImage banner,remote,self;
-    ~LocalArtwork() {
+    void shutdown() {
         clear();
         if (token) Gdiplus::GdiplusShutdown(token);
+        token=0;
     }
     void clear() {
         banner.clear();remote.clear();self.clear();
@@ -125,7 +126,8 @@ struct LocalArtwork {
         if (!source) return false;
         icon=static_cast<HICON>(LoadImageW(source,MAKEINTRESOURCEW(1),IMAGE_ICON,16,16,0));
         Gdiplus::GdiplusStartupInput input;
-        bool ok=icon && Gdiplus::GdiplusStartup(&token,&input,nullptr)==Gdiplus::Ok;
+        // The 2009 profile uses a Win32 icon only. No bitmap decoder is needed.
+        bool ok=icon && (MSN_TARGET_ERA==2009 || Gdiplus::GdiplusStartup(&token,&input,nullptr)==Gdiplus::Ok);
         if (MSN_TARGET_ERA<=75) ok=ok && banner.read(source,L"GIF",415,237,50);
         if (MSN_TARGET_ERA==62 || MSN_TARGET_ERA==75)
             ok=ok && remote.read(source,L"PNG",298,96,96) && self.read(source,L"PNG",299,96,96);
@@ -138,4 +140,12 @@ struct LocalArtwork {
     }
 };
 inline LocalArtwork artwork;
+// Shut down GDI+ while WinMain still owns the event loop, before CRT teardown.
+struct ArtworkSession {
+    explicit ArtworkSession(const std::wstring& path) : loaded(artwork.load(path)) {}
+    ArtworkSession(const ArtworkSession&)=delete;
+    ArtworkSession& operator=(const ArtworkSession&)=delete;
+    ~ArtworkSession() { artwork.shutdown(); }
+    const bool loaded;
+};
 } // namespace messenger

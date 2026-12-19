@@ -493,8 +493,8 @@ int WINAPI WinMain(HINSTANCE hInstance,
                    int nCmdShow) {
     g_module.hInstance = hInstance;
     const messenger::Options options;
-    bool loaded=messenger::artwork.load(options.artwork);
-    if (options.check) return loaded ? 0 : 1;
+    const messenger::ArtworkSession art(options.artwork);
+    if (options.check) return art.loaded ? 0 : 1;
     preview=options.preview;
     g_module.demoMode=options.demo;
     g_module.openSignOn=options.signon;

@@ -282,8 +282,8 @@ HMENU BuildMenu() {
 int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
     g_app.hInst = hInst;
     const messenger::Options options;
-    bool loaded=messenger::artwork.load(options.artwork);
-    if (options.check) return loaded ? 0 : 1;
+    const messenger::ArtworkSession art(options.artwork);
+    if (options.check) return art.loaded ? 0 : 1;
     preview=options.preview;
     g_app.demoMode=options.demo;
 

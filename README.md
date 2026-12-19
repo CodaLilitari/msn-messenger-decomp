@@ -21,7 +21,11 @@ Binary-verified clean-room reverse engineering, decompilation, and modernized C/
 
 Run `msn75.exe --preview` to open an offline contact list, conversation and alert. The same switch works in the 5.0, 6.2, 8.5 and 2009 clients. The [window reconstruction notes](docs/GUI.md) describe the per-version layouts, controls, optional local artwork, reference evidence and remaining gaps. For a matching installation, `--artwork` accepts an explicit resource file at launch.
 
-[The original screenshot gallery](docs/SCREENSHOTS.md) records the earlier protocol demonstrations.
+| MSN Messenger 5.0 | MSN Messenger 7.5 | Windows Live Messenger 2009 |
+|---|---|---|
+| ![5.0 offline](docs/screenshots/desktop-msnmsgr.png) | ![7.5 offline](docs/screenshots/desktop-msn75.png) | ![2009 offline](docs/screenshots/desktop-wlm2009.png) |
+
+[All six current views](docs/GUI.md#current-desktop-captures) · [Earlier protocol demonstrations](docs/SCREENSHOTS.md)
 
 ## Clean-Room & Legal Policy
 - **Zero original Microsoft binaries, installers, WAV sounds, GIFs/PNGs, Winks, or copyrighted localization strings are committed to this repository.**

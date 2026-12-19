@@ -19,6 +19,18 @@ After the Win32 build, run any of the following from the build directory.
 
 Expand or collapse contact groups with their tree controls. Double-click a person or use Enter to open that conversation. Type into the Windows Live search box to filter the local roster by name or address. Enter opens a match. The compose field accepts Shift+Enter for a line break and Enter to append a local message. The smiley inserts text, the font menu changes input weight and the nudge button adds a transcript event from 7.5 onward. No contact is notified.
 
+## Current desktop captures
+
+These are the clean builds running at 96 DPI under Wine 10. They use the built-in pictures and local conversation data.
+
+| MSN Messenger 5.0 | 5.0 sign-in dialog |
+|---|---|
+| ![Version 5.0](screenshots/desktop-msnmsgr.png) | ![Sign-in dialog](screenshots/desktop-signon.png) |
+| MSN Messenger 6.2 | MSN Messenger 7.5 |
+| ![Version 6.2](screenshots/desktop-msn62.png) | ![Version 7.5](screenshots/desktop-msn75.png) |
+| Windows Live Messenger 8.5 | Windows Live Messenger 2009 |
+| ![Version 8.5](screenshots/desktop-wlm85.png) | ![Version 2009](screenshots/desktop-wlm2009.png) |
+
 ## What informed each layout
 
 | Version | Evidence | Implemented features |
@@ -54,5 +66,7 @@ Supply an absolute file path to an authorized local copy at launch. This also wo
 The original installation remains the user's own local reference. Keep original files, images and captures showing them out of the project and distributions.
 
 ## Verification
+
+The Windows resource checks also passed with the five matching local files. The 2009 executable uses only a native icon. It skips GDI+ startup after a Windows test timed out on exit. The other clients release image resources and shut down GDI+ before returning from WinMain.
 
 The five x86 programs were built using CMake, Ninja and MinGW-w64. Each ran with `--preview` under Wine 10 in an isolated Xvfb desktop. The 5.0 sign-in view was also inspected. In 7.5, Enter appended a message, Nudge added its own line and a double-click on Lilitari opened an independent conversation. The 2009 filter reduced the list to Wren, and Enter opened Wren's chat with an away-colored frame. The artwork check accepted all five matching files and rejected a 6.2 file supplied to 7.5 and an absent file. These checks covered local UI and resource loading. Native Windows rendering and live network operations remain unverified in this pass.
