@@ -232,6 +232,7 @@ int main() {
     ben.client.close_chat(crossB);
     ann.client.close_chat(crossA);
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    ann.forget(Kind::Joined); // of the conversations before
     const int typed = ben.client.open_chat(names[0]);
     ben.client.send_typing(typed);
     EXPECT(ann.take(Kind::Joined, event));
@@ -266,7 +267,9 @@ int main() {
     EXPECT(ann.take(Kind::Message, event, says("Hello from Cat")) && event.chat == early);
     EXPECT(ben.take(Kind::Message, event, says("Hello from Cat")) && event.chat == typed);
     cat.client.stop();
-    EXPECT(ann.take(Kind::Left, event) && event.person.address == names[2] && event.people.size() == 1);
+    // Ben may have left an earlier conversation just before Ann did, so his event can still be waiting.
+    EXPECT(ann.take(Kind::Left, event, [&](const LiveEvent &e) { return e.person.address == names[2]; }) &&
+           event.people.size() == 1);
     ben.client.invite(typed, "nobody@example.com");
     EXPECT(ben.take(Kind::ChatFailed));
     step("three people in one conversation");
