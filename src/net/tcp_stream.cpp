@@ -30,6 +30,10 @@ int remaining_ms(std::chrono::steady_clock::time_point deadline) {
 }
 
 #ifdef _WIN32
+// A program that uses only this library has nobody else to start WinSock.
+void start_native() {
+    [[maybe_unused]] static const int once = [] { WSADATA wsa{}; return WSAStartup(MAKEWORD(2, 2), &wsa); }();
+}
 void close_native(intptr_t s) { closesocket(static_cast<SOCKET>(s)); }
 int send_native(intptr_t s, const char *p, size_t n) { return ::send(static_cast<SOCKET>(s), p, static_cast<int>(n), 0); }
 int recv_native(intptr_t s, char *p, size_t n) { return ::recv(static_cast<SOCKET>(s), p, static_cast<int>(n), 0); }
@@ -52,6 +56,7 @@ int problem_native(intptr_t s) {
 #ifndef MSG_NOSIGNAL
 #define MSG_NOSIGNAL 0
 #endif
+void start_native() {}
 void close_native(intptr_t s) { ::close(static_cast<int>(s)); }
 // Writing to a connection the other side closed must fail, not end the program with a signal.
 int send_native(intptr_t s, const char *p, size_t n) {
@@ -153,6 +158,7 @@ bool TcpStream::try_next_address() {
 
 bool TcpStream::start(const std::string &host, uint16_t port) {
     close();
+    start_native();
     addrinfo hints{};
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
