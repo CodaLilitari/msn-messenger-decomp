@@ -15,6 +15,8 @@ namespace messenger {
 struct Options {
     bool demo=false,preview=false,signon=false,check=false,explicitSource=false,builtIn=false;
     std::wstring artwork;
+    std::wstring server,passport,account; // MSN Messenger 5.0 only. For this run, not saved.
+    bool offline=false;
     Options() {
         int count=0;
         auto args=CommandLineToArgvW(GetCommandLineW(),&count);
@@ -25,6 +27,10 @@ struct Options {
             if (flag==L"--demo") demo=true;
             if (flag==L"--signon") signon=true;
             if (flag==L"--built-in") builtIn=true;
+            if (flag==L"--offline") offline=true;
+            if (flag==L"--server" && i+1<count) server=args[++i];
+            if (flag==L"--passport" && i+1<count) passport=args[++i];
+            if (flag==L"--account" && i+1<count) account=args[++i];
             if (flag==L"--artwork" || flag==L"--check-artwork") {
                 explicitSource=true;
                 check=flag==L"--check-artwork";

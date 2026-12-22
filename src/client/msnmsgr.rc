@@ -1,4 +1,6 @@
+#include <windows.h>
 #include <winver.h>
+#include "live_dialogs.h"
 
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION 5,0,540,0
@@ -26,4 +28,69 @@ BEGIN
     BEGIN
         VALUE "Translation", 0x409, 1200
     END
+END
+
+// English dialog 221 of the retail client, with its control numbers.
+IDD_ADDED_YOU DIALOGEX 0, 0, 320, 103
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "MSN Messenger"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    ICON            "", 1056, 7, 7, 20, 20
+    LTEXT           "", 1032, 37, 7, 276, 16
+    LTEXT           "Do you want to:", -1, 37, 23, 276, 8
+    AUTORADIOBUTTON "&Allow this person to see when you are online and contact you", 1078, 47, 35, 266, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "&Block this person from seeing when you are online and contacting you", 1079, 47, 47, 266, 10
+    LTEXT           "Remember, you can make yourself appear offline temporarily to everyone at any time.", -1, 37, 61, 276, 8, WS_GROUP
+    AUTOCHECKBOX    "A&dd this person to my contact list.", 1080, 37, 73, 156, 10
+    DEFPUSHBUTTON   "OK", IDOK, 209, 82, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 263, 82, 50, 14
+END
+
+// One page in place of the retail Add a Contact wizard. The e-mail page is its dialog 225.
+IDD_ADD_CONTACT DIALOGEX 0, 0, 262, 98
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Add a Contact"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT           "Please type your &contact's complete e-mail address", -1, 8, 8, 246, 8
+    EDITTEXT        1024, 8, 21, 191, 13, ES_AUTOHSCROLL
+    LTEXT           "Example:", -1, 8, 40, 40, 8
+    LTEXT           "name_123@hotmail.com\nmyname@msn.com\nexample@passport.com", -1, 50, 40, 150, 26
+    DEFPUSHBUTTON   "OK", IDOK, 149, 77, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 204, 77, 50, 14
+END
+
+IDD_ASK_TEXT DIALOGEX 0, 0, 222, 62
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT           "", 1137, 8, 8, 206, 8
+    EDITTEXT        1138, 8, 20, 206, 13, ES_AUTOHSCROLL
+    DEFPUSHBUTTON   "OK", IDOK, 109, 41, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 164, 41, 50, 14
+END
+
+IDD_INVITE DIALOGEX 0, 0, 230, 168
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Invite Someone to this Conversation"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT           "Select the person you would like to add to this conversation, and then click OK.", -1, 8, 8, 214, 18
+    LTEXT           "My &Contacts", -1, 8, 30, 214, 8
+    LISTBOX         1021, 8, 41, 214, 66, LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "O&ther: the complete e-mail address", -1, 8, 112, 214, 8
+    EDITTEXT        1024, 8, 123, 214, 13, ES_AUTOHSCROLL
+    DEFPUSHBUTTON   "OK", IDOK, 117, 147, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 172, 147, 50, 14
+END
+
+IDD_NOTICE DIALOGEX 0, 0, 262, 74
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "MSN Messenger"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    ICON            "", 1056, 7, 7, 20, 20
+    LTEXT           "", 1055, 37, 9, 217, 40, SS_NOPREFIX
+    DEFPUSHBUTTON   "OK", IDOK, 106, 53, 50, 14
 END

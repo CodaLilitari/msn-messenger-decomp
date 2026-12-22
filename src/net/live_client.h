@@ -53,7 +53,7 @@ struct LiveEvent {
         AddedYou,      // person. They have you on their list and you have neither allowed nor blocked them.
         EditFailed,    // text
         Notice,        // text from the server, such as planned maintenance
-        Message,       // chat, person, text, style
+        Message,       // chat, person, text, style, people
         Typing,        // chat, person
         Joined,        // chat, person, people
         Left,          // chat, person, people, level 1 when they were idle too long
@@ -102,6 +102,7 @@ public:
     void remove_contact(const std::string &address);
     void move_contact(const std::string &address, int from, int to);
     void copy_contact(const std::string &address, int to);
+    void leave_group(const std::string &address, int group); // While they are in another one too
     void allow(const std::string &address); // Also lifts a block
     void block(const std::string &address);
     void add_group(const std::string &name);

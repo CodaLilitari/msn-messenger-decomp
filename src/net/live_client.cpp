@@ -122,6 +122,10 @@ void LiveClient::move_contact(const std::string &address, int from, int to) {
     });
 }
 
+void LiveClient::leave_group(const std::string &address, int group) {
+    post([=] { edit("REM", "FL " + address + " " + std::to_string(group)); });
+}
+
 void LiveClient::allow(const std::string &address) {
     post([=] {
         const auto *b = list_.find_buddy(address);
@@ -494,7 +498,7 @@ void LiveClient::on_refusal(uint32_t trid, int code) {
     if (removal != removals_.end()) {
         const std::string address = removal->second;
         removals_.erase(removal);
-        if (code == 216) { // Not on the server's list, so this copy is out of date
+        if (code == 216 || code == 205) { // The server does not have this person, so the list here is out of date
             list_.apply_command({"REM", cmd::kREM, {"0", "FL", std::to_string(list_.listVersion), address}, {}});
             return;
         }
@@ -651,6 +655,10 @@ void LiveClient::on_board(Board &board, const MsnpCommand &command) {
             board.giveUp = Clock::now() + 5s; // Replies to the last messages may still come
             board.people.erase(who);
             event.people = people_in(board.chat);
+            // Back to the two people it began with
+            const auto chat = chats_.find(board.chat);
+            if (chat != chats_.end() && event.people.size() == 1 && same(event.people[0].address, chat->second.address))
+                chat->second.shared = false;
             emit(std::move(event));
             settle(board);
             break;
@@ -704,6 +712,7 @@ void LiveClient::on_message(Board &board, const MsnpCommand &command) {
         const auto chat = chats_.find(board.chat);
         if (chat != chats_.end()) chat->second.closing = chat->second.quiet = false;
         event.text = clean_utf8(mime.body);
+        event.people = people_in(board.chat);
         if (const auto *format = find_header(mime, "X-MMS-IM-Format")) event.style = read_style(*format);
         emit(std::move(event));
     } else if (type == "text/x-msmsgscontrol" && find_header(mime, "TypingUser")) {

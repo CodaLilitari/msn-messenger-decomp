@@ -319,6 +319,8 @@ int main() {
     step("appearing offline");
 
     // The list is the server's. It is there again next time, with people who added you meanwhile.
+    // Escargot can drop notices about somebody who signs out within a moment of another change.
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
     ann.client.stop();
     EXPECT(ben.until(has_status(names[0], "FLN")));
     cat.sign_on(login);

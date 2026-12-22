@@ -1,7 +1,8 @@
 // Modernized Win32 client for MSN Messenger 5.0 (5.0.0540) decompilation
 // Mirrors RTTI-verified CMessengerModule, CMSBLWindow, CBLObject, CMainTaskList,
-// CSignOnDlg, CIMesg, CEmoticons, and CPopupMsg, with Escargot registry override
-// and live WinSock2 MSNP8 loopback demo support (--demo / --signon).
+// CSignOnDlg, CIMesg, CEmoticons, and CPopupMsg. Signs in to an MSNP8 server chosen under
+// File > Sign In > Server. Without one it is an offline sample. --preview and --demo never
+// contact a server.
 
 #include <winsock2.h>
 #include <windows.h>
@@ -22,38 +23,34 @@
 #define MSN_TARGET_ERA 50
 #include "conversation_view.h"
 #include "messenger_setup.h"
-#include "passport_dialog.h"
+#include "sign_on_form.h"
 #include "alert_view.h"
+#include "live_desktop.h"
 
 namespace {
 
-messenger::ContactView contacts;
-bool preview = false;
-
 constexpr const char *kMainWndClass   = "MSBLWindowClass";
 constexpr const char *kImWndClass     = "IMWindowClass";
-constexpr const char *kSignOnWndClass = "MSNSignOnDlgClass";
+
+messenger::ContactView contacts;
+messenger::LiveDesktop live(contacts, kImWndClass);
+messenger::SignOnForm signOn;
+bool preview = false;
 
 constexpr int kIdcBuddyList  = 1002;
-constexpr int kIdcSignEmail  = 3001;
-constexpr int kIdcSignPass   = 3002;
-constexpr int kIdcSignServer = 3003;
-constexpr int kIdcSignOk     = 3004;
-constexpr int kIdcSignCancel = 3005;
+constexpr int kIdcPanelText  = 1003; // Where the contact list is while nobody is signed in
+constexpr int kIdcPanelButton = 1004;
 
 constexpr UINT kIdmFileSignIn    = 40001;
 constexpr UINT kIdmFileSignOut   = 40002;
 constexpr UINT kIdmFileExit      = 40003;
 constexpr UINT kIdmActionSendIm  = 40201;
-constexpr UINT kIdmActionAdd     = 40202;
 constexpr UINT kIdmHelpAbout     = 40301;
 
 struct CMessengerModule {
     HINSTANCE hInstance = NULL;
     HWND hwndMain = NULL;
     HWND hwndIm = NULL;
-    HWND hwndSignOn = NULL;
-    msn::msnp8::Endpoint dispatchEndpoint{};
     msn::com::MISTATUS localStatus = msn::com::MISTATUS_OFFLINE;
     std::string myEmail = "vespera@escargot.chat";
     std::string myFriendly = "Vespera";
@@ -62,27 +59,10 @@ struct CMessengerModule {
     bool demoMode = false;
     bool openSignOn = false;
     std::vector<std::string> imTranscript;
+    HMENU groupMenu = NULL;
 };
 
 CMessengerModule g_module;
-
-void LoadDispatchEndpoint(msn::msnp8::Endpoint &ep) {
-    ep.host = msn::msnp8::kEscargotHost;
-    ep.port = msn::msnp8::kDefaultPort;
-
-    HKEY hKey = NULL;
-    if (RegOpenKeyExA(HKEY_CURRENT_USER, msn::msnp8::kRegKeyMsn, 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
-        char buf[256] = {0};
-        DWORD cb = sizeof(buf);
-        DWORD type = 0;
-        if (RegQueryValueExA(hKey, msn::msnp8::kRegValServer, NULL, &type,
-                             reinterpret_cast<LPBYTE>(buf), &cb) == ERROR_SUCCESS &&
-            type == REG_SZ && buf[0] != '\0') {
-            msn::msnp8::parse_endpoint(buf, ep);
-        }
-        RegCloseKey(hKey);
-    }
-}
 
 // Run a real localhost MSNP8 Dispatch/NS/SB loopback handshake to populate CBLObject & CIMesg
 void RunLiveLoopbackDemo() {
@@ -220,59 +200,34 @@ void RunLiveLoopbackDemo() {
     closesocket(sbSrv);
 }
 
-LRESULT CALLBACK SignOnDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    switch (msg) {
-        case WM_CREATE: {
-            messenger::passportControls(hwnd,g_module.myEmail.c_str(),true);
-            auto endpoint=g_module.dispatchEndpoint.host+":"+std::to_string(g_module.dispatchEndpoint.port);
-            auto host=messenger::child(hwnd,kIdcSignServer,"EDIT",endpoint.c_str(),
-                                       WS_BORDER|WS_TABSTOP|ES_AUTOHSCROLL);
-            MoveWindow(host,130,201,165,22,TRUE);
-            auto hostLabel=messenger::child(hwnd,3013,"STATIC","Server:",SS_RIGHT);
-            MoveWindow(hostLabel,7,204,118,18,TRUE);
-            ShowWindow(host,SW_HIDE); ShowWindow(hostLabel,SW_HIDE);
-            SetFocus(GetDlgItem(hwnd,kIdcSignOk));
-            return 0;
-        }
-        case WM_COMMAND:
-            if (LOWORD(wParam)==3012) {
-                bool expand=!IsWindowVisible(GetDlgItem(hwnd,kIdcSignServer));
-                RECT frame{},client{}; GetWindowRect(hwnd,&frame); GetClientRect(hwnd,&client);
-                SetWindowPos(hwnd,nullptr,0,0,frame.right-frame.left,
-                             frame.bottom-frame.top-client.bottom+(expand ? 235 : 201),SWP_NOMOVE|SWP_NOZORDER);
-                for (int n : {3013,kIdcSignServer}) ShowWindow(GetDlgItem(hwnd,n),expand ? SW_SHOW : SW_HIDE);
-                SetFocus(GetDlgItem(hwnd,expand ? kIdcSignServer : 3012));
-                return 0;
-            }
-            if (LOWORD(wParam) == kIdcSignOk) {
-                char srvBuf[256] = {0};
-                GetDlgItemTextA(hwnd, kIdcSignServer, srvBuf, sizeof(srvBuf));
-                msn::msnp8::parse_endpoint(srvBuf, g_module.dispatchEndpoint);
-                DestroyWindow(hwnd);
-                return 0;
-            }
-            if (LOWORD(wParam) == kIdcSignCancel) {
-                DestroyWindow(hwnd);
-                return 0;
-            }
-            break;
-        default:
-            return DefWindowProcA(hwnd, msg, wParam, lParam);
-    }
-    return DefWindowProcA(hwnd, msg, wParam, lParam);
+// The sample view keeps its fixed name. Otherwise the header shows who is signed in, or signing in.
+std::string HeaderName() {
+    if (preview || g_module.demoMode) return g_module.myFriendly;
+    if (live.active()) return live.name;
+    return {};
 }
 
-void ShowSignOnWindow(int x, int y) {
-    if (IsWindow(g_module.hwndSignOn)) {
-        SetForegroundWindow(g_module.hwndSignOn);
-        return;
+// Without a contact list to show, offer to sign in, or to stop signing in.
+void ShowPanel() {
+    const HWND frame = g_module.hwndMain;
+    const bool panel = !preview && !g_module.demoMode && !live.signedOn;
+    std::wstring text = L"Click below to sign in:";
+    if (live.step) {
+        constexpr const wchar_t *steps[] = {L"Connecting...", L"Checking your password...", L"Loading your contacts..."};
+        text = std::wstring(L"Signing in as\n") + messenger::wide(live.account) + L"\n\n" + steps[live.step - 1];
     }
-    g_module.hwndSignOn = CreateWindowExA(
-        WS_EX_DLGMODALFRAME, kSignOnWndClass, "Sign in to .NET Messenger Service",
-        WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_VISIBLE,
-        x, y, 431, 235,
-        g_module.hwndMain, NULL, g_module.hInstance, NULL);
-    if (g_module.hwndSignOn) UpdateWindow(g_module.hwndSignOn);
+    SetDlgItemTextW(frame, kIdcPanelText, text.c_str());
+    SetDlgItemTextW(frame, kIdcPanelButton, live.step ? L"Cancel" : L"&Sign In...");
+    ShowWindow(contacts.tree, panel ? SW_HIDE : SW_SHOW);
+    for (int id : {kIdcPanelText, kIdcPanelButton}) ShowWindow(GetDlgItem(frame, id), panel ? SW_SHOW : SW_HIDE);
+    InvalidateRect(frame, nullptr, TRUE);
+}
+
+void LayoutPanel(int width, int height) {
+    using View = messenger::ContactView;
+    const int left = View::left + 4, across = width - 2 * left - 2, middle = (View::top + height - View::bottom) / 2;
+    messenger::place(g_module.hwndMain, kIdcPanelText, left, middle - 74, across, 66);
+    messenger::place(g_module.hwndMain, kIdcPanelButton, (width - 88) / 2, middle, 88, 25);
 }
 
 HMENU BuildMainMenu() {
@@ -285,13 +240,22 @@ HMENU BuildMainMenu() {
     AppendMenuA(hFile, MF_SEPARATOR, 0, NULL);
     AppendMenuA(hFile, MF_STRING, kIdmFileExit, "E&xit");
 
+    // Resource 200 of the retail client. Lists of groups are filled in when their menu opens.
+    using L = messenger::LiveDesktop;
     HMENU hTools = CreatePopupMenu();
+    AppendMenuA(hTools, MF_STRING, L::addContact, "&Add a Contact...");
+    HMENU hManage = CreatePopupMenu();
+    AppendMenuA(hManage, MF_STRING, L::deleteContact, "&Delete a Contact...");
+    AppendMenuA(hTools, MF_POPUP, reinterpret_cast<UINT_PTR>(hManage), "&Manage Contacts");
+    g_module.groupMenu = CreatePopupMenu();
+    AppendMenuA(g_module.groupMenu, MF_STRING, L::addGroup, "&Add a Group");
+    AppendMenuA(hTools, MF_POPUP, reinterpret_cast<UINT_PTR>(g_module.groupMenu), "Manage &Groups");
+    AppendMenuA(hTools, MF_SEPARATOR, 0, nullptr);
     contacts.appendSortMenu(hTools);
     messenger::alerts.appendTo(hTools,preview);
 
     HMENU hAct = CreatePopupMenu();
     AppendMenuA(hAct, MF_STRING, kIdmActionSendIm, "&Send an Instant Message...");
-    AppendMenuA(hAct, MF_GRAYED, kIdmActionAdd,    "&Add a Contact...");
 
     HMENU hHelp = CreatePopupMenu();
     AppendMenuA(hHelp, MF_STRING, messenger::chooseArtId, "Art&work...");
@@ -304,7 +268,32 @@ HMENU BuildMainMenu() {
     return hRoot;
 }
 
+// Show what can be done right now.
+void PrepareMenu(HWND hwnd, HMENU popup) {
+    using L = messenger::LiveDesktop;
+    const HMENU bar = GetMenu(hwnd), file = GetSubMenu(bar, 0), tools = GetSubMenu(bar, 2);
+    auto allow = [](HMENU menu, UINT item, bool on, UINT by = MF_BYCOMMAND) { EnableMenuItem(menu, item, by | (on ? MF_ENABLED : MF_GRAYED)); };
+    const bool sample = preview || g_module.demoMode;
+    if (popup == file) {
+        allow(file, kIdmFileSignIn, !live.active());
+        allow(file, kIdmFileSignOut, live.active() || sample);
+        allow(file, 3, live.signedOn || sample, MF_BYPOSITION);
+    }
+    if (popup == tools) {
+        allow(tools, L::addContact, live.signedOn);
+        allow(tools, 1, live.signedOn, MF_BYPOSITION);
+        allow(tools, 2, live.signedOn, MF_BYPOSITION);
+    }
+    if (popup == GetSubMenu(tools, 1)) allow(popup, L::deleteContact, contacts.selected(TreeView_GetSelection(contacts.tree)) != nullptr);
+    if (popup == g_module.groupMenu) {
+        while (GetMenuItemCount(popup) > 1) DeleteMenu(popup, 1, MF_BYPOSITION);
+        live.groupList(popup, L::deleteGroup, "&Delete a Group", [](int id) { return id != 0; });
+        live.groupList(popup, L::renameGroup, "&Rename a Group", [](int id) { return id != 0; });
+    }
+}
+
 void OpenChat(const messenger::Contact &contact) {
+    if (live.active()) { live.open(contact); return; }
     g_module.hwndIm=messenger::openChat(kImWndClass,contact,g_module.myFriendly,g_module.imTranscript);
 }
 
@@ -312,7 +301,10 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
     using namespace messenger;
     switch (msg) {
         case WM_CREATE: {
+            g_module.hwndMain=live.frame=hwnd;
             contacts.create(hwnd,kIdcBuddyList);
+            child(hwnd,kIdcPanelText,"STATIC","",SS_CENTER|SS_NOPREFIX);
+            child(hwnd,kIdcPanelButton,"BUTTON","&Sign In...",WS_TABSTOP);
             if (preview) {
                 contacts.people=sampleContacts();
                 g_module.imTranscript=previewTranscript();
@@ -322,9 +314,10 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 auto addBuddy=[](const msn::core::CBuddy &b,Presence p) {
                     Contact c{b.friendlyName,b.passport,p};
                     const auto &groups=g_module.bl.groups();
+                    c.groups.clear();
                     for (auto id : b.groupIds) {
                         auto it=groups.find(id);
-                        if (it!=groups.end()) { c.group=it->second.name; break; }
+                        if (it!=groups.end()) c.groups.push_back(it->second.name);
                     }
                     contacts.people.push_back(c);
                 };
@@ -334,42 +327,96 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             }
             statusMenu.set(g_module.localStatus);
             contacts.populate();
+            ShowPanel();
             return 0;
         }
+        case LiveDesktop::eventMessage:
+            live.drain(lParam);
+            return 0;
         case WM_GETMINMAXINFO:
             reinterpret_cast<MINMAXINFO *>(lParam)->ptMinTrackSize={230,268};
             return 0;
         case WM_SIZE:
-            if (wParam!=SIZE_MINIMIZED) contacts.layout(LOWORD(lParam),HIWORD(lParam));
+            if (wParam!=SIZE_MINIMIZED) {
+                contacts.layout(LOWORD(lParam),HIWORD(lParam));
+                LayoutPanel(LOWORD(lParam),HIWORD(lParam));
+            }
             InvalidateRect(hwnd,nullptr,TRUE);
+            return 0;
+        case WM_CTLCOLORSTATIC:
+            if (GetDlgCtrlID(reinterpret_cast<HWND>(lParam))!=kIdcPanelText) break;
+            SetBkColor(reinterpret_cast<HDC>(wParam),white);
+            SetTextColor(reinterpret_cast<HDC>(wParam),ink);
+            return reinterpret_cast<LRESULT>(GetStockObject(WHITE_BRUSH));
+        case WM_INITMENUPOPUP:
+            if (!HIWORD(lParam)) PrepareMenu(hwnd,reinterpret_cast<HMENU>(wParam));
             return 0;
         case WM_PAINT: {
             PAINTSTRUCT ps{}; RECT r{}; GetClientRect(hwnd,&r);
             HDC dc=BeginPaint(hwnd,&ps);
-            contacts.paint(dc,r.right,r.bottom,g_module.myFriendly);
+            contacts.paint(dc,r.right,r.bottom,HeaderName());
             EndPaint(hwnd,&ps);
             return 0;
         }
         case WM_LBUTTONUP:
-            statusMenu.click(hwnd,HIWORD(lParam));
+            if (live.signedOn) {
+                // Resource 223 has one more entry than the menu under File.
+                AppendMenuA(statusMenu.menu,MF_SEPARATOR,0,nullptr);
+                AppendMenuA(statusMenu.menu,MF_STRING,LiveDesktop::personalSettings,"Personal &Settings...");
+                statusMenu.click(hwnd,HIWORD(lParam));
+                for (int i=0;i<2;++i) DeleteMenu(statusMenu.menu,UINT(GetMenuItemCount(statusMenu.menu)-1),MF_BYPOSITION);
+            } else if (preview || g_module.demoMode) statusMenu.click(hwnd,HIWORD(lParam));
             return 0;
-        case WM_NOTIFY:
+        case WM_CONTEXTMENU: {
+            if (reinterpret_cast<HWND>(wParam)!=contacts.tree) break;
+            POINT at{short(LOWORD(lParam)),short(HIWORD(lParam))};
+            auto row=TreeView_GetSelection(contacts.tree);
+            if (at.x==-1 && at.y==-1) { // From the keyboard
+                RECT r{};
+                if (row) TreeView_GetItemRect(contacts.tree,row,&r,TRUE);
+                at={r.left+8,r.bottom};
+                ClientToScreen(contacts.tree,&at);
+            } else {
+                TVHITTESTINFO hit{};
+                hit.pt=at;
+                ScreenToClient(contacts.tree,&hit.pt);
+                row=TreeView_HitTest(contacts.tree,&hit);
+            }
+            live.contextMenu(at,row);
+            return 0;
+        }
+        case WM_NOTIFY: {
+            const auto *header=reinterpret_cast<NMHDR *>(lParam);
+            if (header->hwndFrom==contacts.tree && header->code==TVN_KEYDOWN &&
+                    reinterpret_cast<const NMTVKEYDOWN *>(lParam)->wVKey==VK_DELETE)
+                return live.command(LiveDesktop::deleteThis);
             return contacts.notify(reinterpret_cast<NMHDR *>(lParam),OpenChat);
+        }
         case WM_COMMAND:
+            if (live.active() && LOWORD(wParam)==AlertView::activate) {
+                if (IsWindowEnabled(hwnd)) live.openAddress(alerts.address);
+                return 0;
+            }
             if (alerts.command(hwnd,LOWORD(wParam),contacts.people,kImWndClass,OpenChat)) return 0;
             if (contacts.sort(LOWORD(wParam))) return 0;
-            if (statusMenu.handle(LOWORD(wParam))) {
+            if (live.command(LOWORD(wParam))) return 0;
+            if (!live.active() && statusMenu.handle(LOWORD(wParam))) {
                 g_module.localStatus=statusMenu.state;
                 return 0;
             }
             switch (LOWORD(wParam)) {
+                case kIdcPanelButton:
+                    if (live.step) live.end();
+                    else signOn.open(hwnd, 340, 80);
+                    return 0;
                 case kIdmFileSignIn:
-                    ShowSignOnWindow(340, 80);
+                    if (!live.active()) signOn.open(hwnd, 340, 80);
                     return 0;
                 case kIdmFileExit:
                     DestroyWindow(hwnd);
                     return 0;
                 case kIdmFileSignOut:
+                    if (live.active()) { live.end(); return 0; }
                     alerts.signedIn(false);
                     g_module.mnsNet.sign_out();
                     g_module.localStatus = msn::com::MISTATUS_OFFLINE;
@@ -377,20 +424,23 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     InvalidateRect(hwnd, NULL, TRUE);
                     return 0;
                 case kIdmActionSendIm:
-                    if (auto c=contacts.selected(TreeView_GetSelection(contacts.tree))) OpenChat(*c);
+                    if (auto c=contacts.selected(TreeView_GetSelection(contacts.tree))) OpenChat(Contact(*c));
+                    else if (live.signedOn) showNotice(hwnd,"Select a contact first.");
                     else if (!contacts.people.empty()) OpenChat(contacts.people.front());
-                    else ShowSignOnWindow(340, 80);
+                    else signOn.open(hwnd, 340, 80);
                     return 0;
                 case chooseArtId:
                     chooseArtwork(hwnd,true);
                     return 0;
                 case kIdmHelpAbout:
-                    MessageBoxA(hwnd, "MSN Messenger 5.0 (5.0.0540) Clean-Room Decomp\nEscargot MSNP8 + WinHTTP TLS 1.2/1.3", "About MSN Messenger", MB_OK | MB_ICONINFORMATION);
+                    MessageBoxA(hwnd, "MSN Messenger 5.0 (5.0.0540)\nA clean-room reconstruction for servers that speak MSNP8", "About MSN Messenger", MB_OK | MB_ICONINFORMATION);
                     return 0;
             }
             break;
         case WM_DESTROY:
             alerts.dismiss();
+            live.changed=[] {};
+            live.end();
             contacts.destroy();
             g_module.mnsNet.sign_out();
             PostQuitMessage(0);
@@ -414,7 +464,22 @@ int WINAPI WinMain(HINSTANCE hInstance,
     preview=options.preview;
     g_module.demoMode=options.demo;
     g_module.openSignOn=options.signon;
-    LoadDispatchEndpoint(g_module.dispatchEndpoint);
+    messenger::loadEditors();
+    signOn.connection=messenger::Connection::load();
+    if (!options.server.empty() || options.offline) {
+        const auto server=messenger::narrow(options.server), passport=messenger::narrow(options.passport);
+        if (!server.empty() && !messenger::Connection::validServer(server)) return 2;
+        if (!passport.empty() && !messenger::Connection::validPassport(passport)) return 2;
+        signOn.connection.server=options.offline ? "" : server;
+        signOn.connection.passport=passport;
+    }
+    if (!options.account.empty()) signOn.connection.account=messenger::narrow(options.account);
+    signOn.signIn=[](const std::string &name, std::string password) {
+        signOn.connection.account=name;
+        live.start(signOn.connection,name,std::move(password));
+    };
+    live.changed=ShowPanel;
+    live.failed=[](bool refused) { if (refused) signOn.open(g_module.hwndMain,340,80); };
 
     INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_TREEVIEW_CLASSES | ICC_BAR_CLASSES};
     InitCommonControlsEx(&icc);
@@ -432,17 +497,8 @@ int WINAPI WinMain(HINSTANCE hInstance,
     wc.lpszClassName = kMainWndClass;
     RegisterClassExA(&wc);
 
-    WNDCLASSEXA wcIm = wc;
-    wcIm.lpfnWndProc   = messenger::Conversation::proc;
-    wcIm.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
-    wcIm.lpszClassName = kImWndClass;
-    RegisterClassExA(&wcIm);
-
-    WNDCLASSEXA wcSign = wc;
-    wcSign.lpfnWndProc   = SignOnDlgProc;
-    wcSign.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
-    wcSign.lpszClassName = kSignOnWndClass;
-    RegisterClassExA(&wcSign);
+    messenger::registerChat(kImWndClass, hInstance);
+    signOn.registerClass(hInstance);
 
     g_module.hwndMain = CreateWindowExA(
         0,
@@ -462,25 +518,21 @@ int WINAPI WinMain(HINSTANCE hInstance,
                 messenger::alerts.show(g_module.hwndMain,messenger::AlertView::initial,contacts.people.front().name);
         }
         if (g_module.openSignOn) {
-            ShowSignOnWindow(372, 120);
+            signOn.open(g_module.hwndMain, 372, 120);
         }
 
+        // Unicode messages, so that every keyboard layout works in the editors.
         MSG msg{};
-        while (GetMessageA(&msg, NULL, 0, 0) > 0) {
-            if (messenger::alerts.key(msg)) continue;
-            if (IsWindow(g_module.hwndSignOn) && IsChild(g_module.hwndSignOn,msg.hwnd) && msg.message==WM_KEYDOWN) {
-                if (msg.wParam==VK_ESCAPE) { DestroyWindow(g_module.hwndSignOn); continue; }
-                if (msg.wParam==VK_RETURN) {
-                    int button=GetDlgCtrlID(msg.hwnd);
-                    if (button!=3012 && button!=kIdcSignCancel) button=kIdcSignOk;
-                    SendMessage(g_module.hwndSignOn,WM_COMMAND,button,0);
-                    continue;
-                }
-                if (IsDialogMessage(g_module.hwndSignOn,&msg)) continue;
+        while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+            if (messenger::alerts.key(msg) || signOn.key(msg) || messenger::dialogKey(msg) || messenger::Conversation::key(msg)) continue;
+            if (msg.message==WM_KEYDOWN && msg.wParam==VK_RETURN && msg.hwnd==GetDlgItem(g_module.hwndMain,kIdcPanelButton)) {
+                SendMessage(g_module.hwndMain,WM_COMMAND,kIdcPanelButton,0);
+                continue;
             }
             TranslateMessage(&msg);
-            DispatchMessageA(&msg);
+            DispatchMessageW(&msg);
         }
+        live.finish();
     }
 
     WSACleanup();

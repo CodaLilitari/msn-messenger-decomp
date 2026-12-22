@@ -147,4 +147,14 @@ if(WIN32)
         target_include_directories(test_art_setup PRIVATE tests)
         target_link_options(test_art_setup PRIVATE -static)
     endif()
+
+    # Two and three desktops on a private server. tools/check_desktop.sh builds the server and runs this.
+    add_executable(live_desktop EXCLUDE_FROM_ALL tools/live_desktop.cpp)
+    add_dependencies(live_desktop msnmsgr)
+    target_link_libraries(live_desktop PRIVATE msn_msnp8 user32 comctl32 advapi32)
+    if(MINGW)
+        target_link_options(live_desktop PRIVATE -static)
+    endif()
+
+    add_custom_target(desktop_tests DEPENDS test_notifications test_sign_in test_art_setup live_desktop)
 endif()

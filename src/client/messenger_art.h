@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include "local_artwork.h"
+#include "unicode_text.h"
 
 namespace messenger {
 constexpr int era = MSN_TARGET_ERA;
@@ -47,7 +48,7 @@ inline void label(HDC dc, RECT r, const std::string &s, COLORREF color = ink,
     HGDIOBJ old = SelectObject(dc,f);
     SetBkMode(dc,TRANSPARENT);
     SetTextColor(dc,color);
-    DrawTextA(dc,s.c_str(),-1,&r,DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX|align);
+    DrawTextW(dc,wide(s).c_str(),-1,&r,DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX|align);
     SelectObject(dc,old);
 }
 inline COLORREF mix(COLORREF a, COLORREF b, int pct) {
