@@ -2,6 +2,8 @@
 
 Auto-generated from unmodified `msnmsgr.exe` and `msgsc.dll` via `tools/rtti_dump.py` (excluding pure ATL `CComObject<T>` / `__InvokeHandlers_*` template instantiations for readability).
 
+This list was made before the tool read names over 240 characters. Four template classes of `msnmsgr.exe` with 29 virtual tables are missing here.
+
 ## msnmsgr.exe (5.0.0540) (`525` TypeDescriptors, `849` VTables, `368` unique classes)
 
 | Class | Primary VTable VA | Offset | Methods | Base Classes |

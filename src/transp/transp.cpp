@@ -1,4 +1,5 @@
-// Clean-room decompilation of Windows Live Messenger 2009 (14.0.8117) transp.dll
+// Placeholder for transp.dll of Windows Live Messenger 2009 (14.0.8117). It has the original's export
+// table, so programs find the entry points they expect. The class factory creates nothing.
 // Retail ImageBase: 0x5F300000 (8 exact exports)
 //   @1 CreateObjectStoreService @ 0x5F32E785
 //   @2 CreateTransportComObject @ 0x5F32BC1A
@@ -9,7 +10,7 @@
 //   @7 DllRegisterServer        @ 0x5F32E72B
 //   @8 DllUnregisterServer      @ 0x5F32E748
 //
-// Provides the WLM 2009 MSNP18 transport & P2P ObjectStore service factories.
+// Not rebuilt: the original carries the MSNP18 connection and stores pictures from other people.
 
 #include <windows.h>
 

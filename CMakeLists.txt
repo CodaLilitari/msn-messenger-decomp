@@ -41,14 +41,14 @@ if(WIN32)
         set(MSN_WIN32_LINK_FLAGS "-static-libgcc" "-static-libstdc++" "-Wl,-Bstatic" "-lwinpthread" "-Wl,-Bdynamic")
     endif()
 
-    # 100% decompiled dgstub (msmsgs.exe -> CreateProcessA("msnmsgr.exe", ...))
+    # The launcher msmsgs.exe, which starts msnmsgr.exe
     add_executable(msmsgs WIN32
         src/dgstub/msmsgs.cpp
         src/dgstub/msmsgs.rc
     )
     target_link_options(msmsgs PRIVATE ${MSN_WIN32_LINK_FLAGS})
 
-    # Decompiled msgsc.dll (COM Automation wrapper DLL, 2/2 exact export parity)
+    # msgsc.dll: both exports and the nine class IDs. The automation objects are not rebuilt.
     add_library(msgsc SHARED
         src/msgsc/msgsc.cpp
         src/msgsc/msgsc.def
@@ -61,7 +61,7 @@ if(WIN32)
         target_link_options(msgsc PRIVATE "-Wl,--enable-stdcall-fixup" ${MSN_WIN32_LINK_FLAGS})
     endif()
 
-    # Modernized MSN Messenger 5.0 client (msnmsgr.exe)
+    # MSN Messenger 5.0
     add_executable(msnmsgr WIN32
         src/client/main.cpp
         src/client/msnmsgr.rc
@@ -70,7 +70,7 @@ if(WIN32)
     target_link_libraries(msnmsgr PRIVATE msn_msnp8 ws2_32 winhttp comctl32 comdlg32 advapi32 user32 gdi32 shell32 ole32 gdiplus)
     target_link_options(msnmsgr PRIVATE ${MSN_WIN32_LINK_FLAGS})
 
-    # Companion era DLLs with 100% exact ordinal+name PE export parity (28/28 total across 5 DLLs)
+    # Placeholders with the export tables of four later libraries
     foreach(dll_spec
         "psmsong;src/psmsong/psmsong.cpp;src/psmsong/psmsong.def"
         "msgrapp;src/msgrapp/msgrapp.cpp;src/msgrapp/msgrapp.def"
@@ -88,7 +88,7 @@ if(WIN32)
         endif()
     endforeach()
 
-    # Multi-era standalone Win32 clients (6.2 MSNP10, 7.5 MSNP12, 8.5 MSNP15, WLM 2009 MSNP18)
+    # The later desktops, one source for four releases
     foreach(era_spec
         "msn62;62"
         "msn75;75"

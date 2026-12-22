@@ -1,4 +1,5 @@
-// Clean-room decompilation of Windows Live Messenger 2012 (16.4.3528) presim.dll
+// Placeholder for presim.dll of Windows Live Messenger 2012 (16.4.3528). It has the original's export
+// table, so programs find the entry points they expect. The class factory creates nothing.
 // Retail ImageBase: 0x10000000 (10 exact exports; speaks MSNP17..MSNP21)
 //   @1  CreateIdentity             @ 0x1002906F
 //   @2  GetAutoSigninIdentity      @ 0x100730DC
