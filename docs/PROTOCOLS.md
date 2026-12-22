@@ -1,6 +1,6 @@
-# MSN Messenger 5.0 Wire Protocol Specifications (`MSNP8`, Passport 1.4, `MSNFTP`)
+# Messenger protocols (`MSNP8` in detail, `MSNP10` to `MSNP21` in outline)
 
-All commands, FourCC encodings, headers, bitmasks, and framing details below are verified directly against unmodified `msnmsgr.exe` (`5.0.0540`) and tested end-to-end in `tests/test_msnp8.cpp`.
+Sections 1 to 7 describe `MSNP8`, the protocol of 5.0. Addresses refer to the unmodified `msnmsgr.exe` 5.0.0540. The library speaks this protocol with a real server, checked by `tools/check_live_server.sh`. Section 8 says how that server behaves where the original gives no answer. Section 9 covers the later versions, which are built and read by the library but have not met a real server.
 
 ---
 
@@ -15,25 +15,28 @@ In `msnmsgr.exe`, `CMNSNet` and `CSWBNet` encode every 3-letter command verb plu
   - `NOT <len>\r\n<payload>` (Server -> Client)
   - `QRY <trid> <productId> <len>\r\n<digest>` (Client -> NS, **3 params -> has payload**)
   - **Important distinction:** Server -> Client `QRY <trid>\r\n` has **1 param and NO payload**.
+- Replies carry the number of their request, but **other commands can arrive in between**. A client must wait for the reply it needs and handle everything else on the way. The server greets with `MSG Hotmail Hotmail <len>` right after the sign-in, for example, before it answers `SYN`.
+- This library ends the connection when a line passes 16 KiB, a payload passes 1 MiB or a length is not a number. Those limits are ours.
 
 ---
 
 ## 2. Dispatch -> Notification Server Login State Machine (`CMNSNet`)
 
-1. **TCP Connect** to Dispatch Server (`messenger.hotmail.com:1863` retail default, `m1.escargot.chat:1863` Escargot default, or `HKCU\Software\Microsoft\MSNMessenger\Server`).
+1. **TCP Connect** to the first server, port 1863. The original uses `messenger.hotmail.com`, or the name in `HKCU\Software\Microsoft\MSNMessenger\Server`. For 5.0 the public Escargot service names `ds.escargot.nina.chat` on its [connection page](https://escargot.chat/connecting).
 2. **Protocol & Version Negotiation:**
    ```
    C->S: VER 1 MSNP8 CVR0\r\n
    S->C: VER 1 MSNP8 CVR0\r\n
-   C->S: CVR 2 0x0409 winnt 5.1 i386 MSNMSGR 5.0.0540 MSMSGS\r\n
+   C->S: CVR 2 0x0409 winnt 5.1 i386 MSNMSGR 5.0.0540 MSMSGS <passportEmail>\r\n
    S->C: CVR 2 <recommended> <min> <latest> <downloadUrl> <infoUrl>\r\n
    ```
+   The format string at `0x0045A56C` ends with the sign-in name.
 3. **Dispatch Redirect (`XFR NS`):**
    ```
    C->S: USR 3 TWN I <passportEmail>\r\n
    S->C: XFR 3 NS <nsHost:nsPort> 0 <dsHost:dsPort>\r\n
    ```
-   Client closes the Dispatch socket, connects to `<nsHost:nsPort>`, and repeats `VER` / `CVR` / `USR TWN I`.
+   Client closes the Dispatch socket, connects to `<nsHost:nsPort>`, and repeats `VER` / `CVR` / `USR TWN I`. A server that needs no second machine skips this step.
 4. **Passport 1.4 Tweener Challenge (`USR TWN S`):**
    ```
    S->C: USR 3 TWN S <challengeString>\r\n
@@ -49,7 +52,7 @@ In `msnmsgr.exe`, `CMNSNet` and `CSWBNet` encode every 3-letter command verb plu
    S->C: SYN 5 <listVersion> <contactCount> <groupCount>\r\n
    S->C: GTC <A|N>\r\n
    S->C: BLP <AL|BL>\r\n
-   S->C: LSG <groupId> <urlEncodedGroupName>\r\n
+   S->C: LSG <groupId> <urlEncodedGroupName> 0\r\n
    S->C: LST <passport> <urlEncodedFriendlyName> <listBitmask> [groupCsv]\r\n
    ```
    **`LST` Bitmasks (`msn::core::ListMask`):**
@@ -59,17 +62,19 @@ In `msnmsgr.exe`, `CMNSNet` and `CSWBNet` encode every 3-letter command verb plu
    - `8` (`0x08`): `RL` (Reverse List)
 6. **Initial Presence (`CHG` / `ILN` / `NLN` / `FLN`):**
    ```
-   C->S: CHG 6 NLN\r\n
-   S->C: CHG 6 NLN 0\r\n
+   C->S: CHG 6 NLN <capabilities>\r\n
+   S->C: CHG 6 NLN <capabilities>\r\n
    S->C: ILN 6 <status> <passport> <friendlyName> [clientId]\r\n
    ```
+   The original writes `"%lu %s %d"` at `0x0045B73C`. **The number is required.** A server may ignore the command without it and then never report anybody's status. 5.0 sends 0.
+
    Valid presence codes (`include/msn_com.h`): `NLN` (Online), `BSY` (Busy), `IDL` (Idle), `BRB` (Be Right Back), `AWY` (Away), `PHN` (On the Phone), `LUN` (Out to Lunch), `HDN` (Appear Offline), `FLN` (Offline).
 
 ---
 
 ## 3. Passport 1.4 Tweener (`CPassportLogin`)
 
-Implemented in `src/net/passport_twn.cpp` and `src/net/win32_passport_http.cpp` (WinHTTP TLS 1.2/1.3).
+Implemented in `src/net/passport_twn.cpp` and `src/net/passport_http.cpp`. On Windows the requests use WinHTTP, which follows the system's TLS settings. Elsewhere only plain `http` addresses work.
 
 1. `GET https://nexus.passport.com/rdr/pprdr.asp` (or Escargot Nexus URL).
 2. Read `PassportURLs:` response header and extract `DALogin=<host/path>`.
@@ -77,7 +82,7 @@ Implemented in `src/net/passport_twn.cpp` and `src/net/win32_passport_http.cpp` 
    ```http
    Authorization: Passport1.4 OrgVerb=GET,OrgURL=http%3A%2F%2Fmessenger%2Emsn%2Ecom,sign-in=<urlenc_email>,pwd=<urlenc_pwd>,<twnChallenge>
    ```
-4. Follow HTTP `302` `Location:` redirects manually (preserving the `Authorization` header).
+4. Follow HTTP `302` `Location:` redirects manually (preserving the `Authorization` header). A request that began with `https` never continues over `http`, because the header holds the password.
 5. On HTTP `200`, parse `Authentication-Info:` for `da-status=success` and extract `from-PP='<ticket>'`.
 
 ---
@@ -93,6 +98,7 @@ Verified directly from `msnmsgr.exe` `5.0.0540` (`0x004FC5CD`, `0x0046505A`, `0x
   C->S: QRY <trid> PROD0038W!61ZTF9 32\r\n<lowercase_hex_md5(challenge + "VT6PX?UQTM4WM%YR")>
   S->C: QRY <trid>\r\n
   ```
+- The server used for the live checks sends 5.0 clients no challenge, so this step is covered by unit tests only.
 - Exact `CMNSNet::SendQRY` guards (`0x004855E7..0x00485630`): rejects `productId` containing `\r`/`\n`, length `0` or `> 64`, or digest length `> 256`.
 
 ---
@@ -111,11 +117,31 @@ Verified directly from `msnmsgr.exe` `5.0.0540` (`0x004FC5CD`, `0x0046505A`, `0x
    \r\n
    <UTF-8 message body>
    ```
-   Typing indicators use `Content-Type: text/x-msmsgscontrol\r\nTypingUser: <email>\r\n\r\n`.
+   The style line is written by `"FN=%s; EF=%s; CO=%lx; CS=%x; PF=%x"` at `0x004434E8`: font name, effects (`B`, `I`, `U`, `S`), color as blue-green-red in hexadecimal, character set and pitch. Typing notices use `Content-Type: text/x-msmsgscontrol` and `TypingUser: <email>`, followed by two empty lines (`0x00443385`).
+4. The original stops accepting text after 400 characters, or 119 for a mobile phone (`0x00430B95`).
+5. More people: `CAL` again in the same conversation. Everybody present gets `JOI`, the newcomer gets one `IRO` per person. `BYE <email>` reports somebody leaving, with a trailing `1` when the server closed an idle connection.
 
 ---
 
-## 6. Classic File Transfer (`MSNFTP`, `CFTNet` / `CFTConnection`)
+## 6. Changing the contact list
+
+Every reply and notice carries the new list version. Notices about other people use request number 0.
+
+| Command | Request, with its place in the original | Reply |
+| --- | --- | --- |
+| Add to a list | `ADD <trid> <FL,AL,BL> <email> <name> [group]` (`0x0048C172`) | `ADD <trid> <list> <version> <email> <name> [group]` |
+| Remove | `REM <trid> <list> <email> [group]` (`0x0052381A`) | `REM <trid> <list> <version> <email> [group]` |
+| Change a name | `REA <trid> <email> <name>` (`0x0052481E`) | `REA <trid> <version> <email> <name>` |
+| Groups | `ADG`, `REG` and `RMG` | The same with the version and the group's number |
+
+- Your own display name changes with `REA` on your own address.
+- `ADD 0 RL <version> <email> <name>` means that somebody added you. The original then asks whether that person may see you (dialog 221).
+- Blocking moves a person from the allow list to the block list: `REM AL`, then `ADD BL`.
+- Moving a contact to another group adds the new copy first and removes the old one second. A contact without a group left would disappear.
+
+---
+
+## 7. Classic File Transfer (`MSNFTP`, `CFTNet` / `CFTConnection`)
 
 1. **Negotiation over Switchboard** (`Content-Type: text/x-msmsgsinvite; charset=UTF-8`):
    - `Application-GUID: {5D3E02AB-6190-11d3-BBBB-00C04F795683}` (verified in `msnmsgr.exe` @ `0x0040D3F0`)
@@ -138,10 +164,23 @@ Verified directly from `msnmsgr.exe` `5.0.0540` (`0x004FC5CD`, `0x0046505A`, `0x
 
 ---
 
-## 7. Later-Era Extensions (`MSNP10` – `MSNP21`, Implemented & Tested in `tests/test_msnp_eras.cpp`)
+## 8. How a real server behaves
+
+Observed with [Escargot](https://gitlab.com/escargot-chat/server) at commit `9cddb9cf`, the version that `tools/with_msn_server.sh` runs. Others may differ.
+
+- It ignores `CHG` without the capability number and says nothing.
+- It closes a conversation when a `MSG` payload passes 1,664 bytes.
+- It removes a contact and may still answer error 216 or 205. Removing somebody from a group also removes the reverse entry of the other person.
+- Changes that concern somebody who is offline are stored about a second later.
+- A notice can get lost when somebody signs out within about 0.2 seconds of another change.
+- Signing in from a second place ends the first session with `OUT OTH`. A shutdown sends `OUT SSD`.
+
+---
+
+## 9. Later versions (`MSNP10` to `MSNP21`), building and reading only
 
 ### A. MSNP11–MSNP21 64-Bit `CHL`/`QRY` Hash (`src/net/msnp_chl.cpp`)
-Verified instruction-for-instruction from retail `7.5.0324` `msnmsgr.exe` (`0x007B221A` + caller `0x0073BB14`), identical in `8.5` (`0x004DFC3F`), `14.0` `presim.dll` (`0x5F14A03F`), and `16.4` `presim.dll` (`0x10032440`):
+Reconstructed instruction by instruction from the original `7.5.0324` `msnmsgr.exe` (`0x007B221A` + caller `0x0073BB14`), identical in `8.5` (`0x004DFC3F`), `14.0` `presim.dll` (`0x5F14A03F`), and `16.4` `presim.dll` (`0x10032440`):
 1. Compute raw 16-byte `MD5(challenge + productKey)`, interpret as 4 little-endian `uint32_t` words masked by `0x7FFFFFFF`.
 2. Concatenate `challenge + productId`, pad with ASCII `'0'` (`0x30`) to an 8-byte boundary, and read as little-endian `uint32_t` pairs `(w0, w1)`.
 3. Accumulate `high` and `low` modulo `0x7FFFFFFF` using multiplier `0x0E79A9C1` and `md5Int[0..3]`.

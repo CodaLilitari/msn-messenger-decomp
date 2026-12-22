@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <sstream>
+
+#include "msnp8.h"
 
 namespace msn::p2p {
 
@@ -50,7 +53,8 @@ std::vector<uint8_t> encode_p2p_packet(const P2PPacket &pkt) {
 }
 
 bool decode_p2p_packet(const uint8_t *data, size_t len, P2PPacket &out) {
-    if (!data || len < 52) return false;
+    constexpr size_t kHeader = 48, kFooter = 4;
+    if (!data || len < kHeader + kFooter) return false;
     out.header.sessionId     = get_le32(data + 0);
     out.header.identifier    = get_le32(data + 4);
     out.header.offset        = get_le64(data + 8);
@@ -60,9 +64,10 @@ bool decode_p2p_packet(const uint8_t *data, size_t len, P2PPacket &out) {
     out.header.ackId         = get_le32(data + 32);
     out.header.ackUniqueId   = get_le32(data + 36);
     out.header.ackDataSize   = get_le64(data + 40);
-    if (48u + out.header.messageLength + 4u > len) return false;
-    out.payload.assign(data + 48, data + 48 + out.header.messageLength);
-    out.footerAppId = get_be32(data + 48 + out.header.messageLength);
+    // Compared this way round because the length comes from the other side and could wrap a sum
+    if (out.header.messageLength > len - kHeader - kFooter) return false;
+    out.payload.assign(data + kHeader, data + kHeader + out.header.messageLength);
+    out.footerAppId = get_be32(data + kHeader + out.header.messageLength);
     return true;
 }
 
@@ -158,6 +163,7 @@ std::string build_slp_bye(const std::string &toEmail,
 bool parse_slp_message(const std::string &rawSlp, SlpMessage &out) {
     size_t sep = rawSlp.find("\r\n\r\n");
     if (sep == std::string::npos) return false;
+    out = SlpMessage{};
     std::string headerBlock = rawSlp.substr(0, sep);
     out.body = rawSlp.substr(sep + 4);
     while (!out.body.empty() && out.body.back() == '\0') out.body.pop_back();
@@ -171,13 +177,13 @@ bool parse_slp_message(const std::string &rawSlp, SlpMessage &out) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         size_t colon = line.find(':');
         if (colon == std::string::npos) continue;
-        std::string k = line.substr(0, colon);
-        std::string v = line.substr(colon + 1);
-        while (!v.empty() && v.front() == ' ') v.erase(v.begin());
+        const std::string k = line.substr(0, colon);
+        const size_t from = line.find_first_not_of(' ', colon + 1);
+        const std::string v = from == std::string::npos ? "" : line.substr(from);
         if (k == "To") out.to = v;
         else if (k == "From") out.from = v;
         else if (k == "Call-ID") out.callId = v;
-        else if (k == "CSeq") out.cseq = static_cast<uint32_t>(std::stoul(v));
+        else if (k == "CSeq") msn::msnp8::read_number(v, out.cseq);
         else if (k == "Content-Type") out.contentType = v;
         else if (k == "Via") {
             size_t bp = v.find("branch=");
@@ -233,15 +239,26 @@ std::vector<P2PPacket> chunk_p2p_data(uint32_t sessionId,
 }
 
 void P2PReassembler::feed(const P2PPacket &pkt) {
-    if (pkt.header.totalSize == 0 || pkt.payload.empty()) return;
+    const uint64_t total = pkt.header.totalSize, length = pkt.payload.size();
+    uint64_t from = pkt.header.offset;
+    if (total == 0 || total > kMostBytes || length == 0 || (totalSize_ && total != totalSize_)) return;
+    if (from > total || length > total - from) return;
     if (totalSize_ == 0) {
-        totalSize_ = pkt.header.totalSize;
-        buffer_.assign(static_cast<size_t>(totalSize_), 0);
+        totalSize_ = total;
+        buffer_.assign(static_cast<size_t>(total), 0);
     }
-    if (pkt.header.offset + pkt.payload.size() <= buffer_.size()) {
-        std::memcpy(buffer_.data() + pkt.header.offset, pkt.payload.data(), pkt.payload.size());
-        receivedBytes_ += pkt.payload.size();
+    std::memcpy(buffer_.data() + from, pkt.payload.data(), pkt.payload.size());
+
+    // Join the new stretch with those that it touches
+    uint64_t to = from + length;
+    auto next = parts_.upper_bound(from);
+    if (next != parts_.begin() && std::prev(next)->second >= from) --next;
+    while (next != parts_.end() && next->first <= to) {
+        from = std::min(from, next->first);
+        to = std::max(to, next->second);
+        next = parts_.erase(next);
     }
+    parts_[from] = to;
 }
 
 } // namespace msn::p2p

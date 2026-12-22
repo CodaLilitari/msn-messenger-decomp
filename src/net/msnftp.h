@@ -17,7 +17,7 @@ static constexpr size_t      kMaxChunkSize     = 2045; // classic MSNFTP 2048-by
 struct FileTransferInvite {
     std::string command;     // INVITE | ACCEPT | CANCEL
     uint32_t    cookie = 0;  // Invitation-Cookie
-    std::string filename;    // Application-File
+    std::string filename;    // Application-File, as the sender wrote it. Do not use it as a path.
     uint64_t    fileSize = 0;// Application-FileSize
     std::string ipAddress;   // IP-Address (in ACCEPT response)
     uint16_t    port = kDefaultFtpPort;

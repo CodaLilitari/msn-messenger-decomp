@@ -8,13 +8,15 @@ namespace messenger {
 struct Contact {
     std::string name, address;
     Presence state;
-    std::string group = "Other Contacts";
+    std::vector<std::string> groups = {"Other Contacts"};
+    std::string note{};   // Shown after the name in place of the plain Busy or Away
+    bool blocked = false;
 };
 
 inline std::vector<Contact> sampleContacts() {
-    return {{"Darkahn (Andrei)","andrei@escargot.chat",Online,"Friends"},
-            {"Lilitari","lily@escargot.chat",Busy,"Friends"},{"Wren","wren@escargot.chat",Away,"Work"},
-            {"Muse","muse@escargot.chat",Offline,"Friends"},{"Red","red@escargot.chat",Offline,"Work"}};
+    return {{"Darkahn (Andrei)","andrei@escargot.chat",Online,{"Friends"}},
+            {"Lilitari","lily@escargot.chat",Busy,{"Friends"}},{"Wren","wren@escargot.chat",Away,{"Work"}},
+            {"Muse","muse@escargot.chat",Offline,{"Friends"}},{"Red","red@escargot.chat",Offline,{"Work"}}};
 }
 
 inline std::string fold(std::string s) {
@@ -26,6 +28,8 @@ struct ContactView {
     HWND tree = nullptr, search = nullptr;
     HIMAGELIST images = nullptr;
     std::vector<Contact> people;
+    std::vector<std::string> groupNames;               // A server's groups, including empty ones
+    std::vector<std::pair<HTREEITEM,std::string>> headings; // As shown
     static constexpr int searchId = 903;
     static constexpr int top = era==50 ? 64 : era==62 ? 86 : era==75 ? 114 : scene ? 104 : 116;
     static constexpr int bottom = era==50 ? 58 : era==62 ? 66 : era==75 ? 96 : scene ? 142 : 116;
@@ -105,66 +109,111 @@ struct ContactView {
         }
     }
 
+    // The heading a row belongs to, or the heading itself.
+    std::string headingOf(HTREEITEM row) const {
+        auto parent=row ? TreeView_GetParent(tree,row) : nullptr;
+        for (auto &h : headings) if (h.first==(parent ? parent : row)) return h.second;
+        return {};
+    }
+
     void populate() {
-        char query[181]{};
-        if (search) GetWindowTextA(search,query,sizeof(query));
-        auto needle=fold(query);
+        // The list is rebuilt for every change. Keep what the user selected, collapsed and scrolled to.
+        struct Place { std::string heading,address; };
+        auto placeOf=[&](HTREEITEM row) {
+            auto c=selected(row);
+            return Place{headingOf(row),c ? c->address : ""};
+        };
+        const Place chosen=placeOf(TreeView_GetSelection(tree)),first=placeOf(TreeView_GetFirstVisible(tree));
+        std::vector<std::string> collapsed;
+        for (auto &h : headings)
+            if (TreeView_GetChild(tree,h.first) && !(TreeView_GetItemState(tree,h.first,TVIS_EXPANDED)&TVIS_EXPANDED))
+                collapsed.push_back(h.second);
+        rebuild();
+        for (auto &h : headings)
+            if (std::find(collapsed.begin(),collapsed.end(),h.second)!=collapsed.end()) TreeView_Expand(tree,h.first,TVE_COLLAPSE);
+        auto find=[&](const Place &wanted) -> HTREEITEM {
+            HTREEITEM other=nullptr;
+            for (auto &h : headings) {
+                if (wanted.address.empty() && h.second==wanted.heading) return h.first;
+                for (auto row=TreeView_GetChild(tree,h.first);row;row=TreeView_GetNextSibling(tree,row)) {
+                    auto c=selected(row);
+                    if (!c || wanted.address.empty() || c->address!=wanted.address) continue;
+                    if (h.second==wanted.heading) return row;
+                    other=row; // Moved to another heading
+                }
+            }
+            return other;
+        };
+        if (auto row=find(chosen)) TreeView_SelectItem(tree,row);
+        if (auto row=find(first)) TreeView_SelectSetFirstVisible(tree,row);
+        SendMessage(tree,WM_SETREDRAW,TRUE,0);
+        InvalidateRect(tree,nullptr,TRUE);
+    }
+
+private:
+    void rebuild() {
+        auto needle=fold(search ? windowText(search) : "");
         SendMessage(tree,WM_SETREDRAW,FALSE,0);
         TreeView_DeleteAllItems(tree);
+        headings.clear();
         auto insert=[&](HTREEITEM root,const std::string &label,int index) {
-            TVINSERTSTRUCTA row{};
+            auto text=wide(label);
+            TVINSERTSTRUCTW row{};
             row.hParent=root; row.hInsertAfter=TVI_LAST;
             auto &item=row.item;
             item.mask=TVIF_TEXT|TVIF_PARAM|TVIF_STATE|TVIF_IMAGE|TVIF_SELECTEDIMAGE;
-            item.pszText=const_cast<char *>(label.c_str());
+            item.pszText=&text[0];
             item.lParam=index+1;
             item.stateMask=TVIS_BOLD;
             item.state=index<0 ? TVIS_BOLD : 0;
             item.iImage=item.iSelectedImage=index<0 ? I_IMAGENONE : int(people[index].state);
-            return reinterpret_cast<HTREEITEM>(SendMessageA(tree,TVM_INSERTITEMA,0,reinterpret_cast<LPARAM>(&row)));
+            return reinterpret_cast<HTREEITEM>(SendMessageW(tree,TVM_INSERTITEMW,0,reinterpret_cast<LPARAM>(&row)));
         };
         const std::string offline=era==50 ? "Not Online" : "Offline";
-        std::vector<std::string> headings;
-        if (scene) headings={"Favorites","Groups","Other Contacts"};
-        else if (!groups) headings={"Online",offline};
+        std::vector<std::string> names;
+        if (scene) names={"Favorites","Groups","Other Contacts"};
+        else if (!groups) names={"Online",offline};
         else {
+            names=groupNames;
             for (auto &c : people) {
                 if (groupOffline && c.state==Offline) continue;
-                if (std::find(headings.begin(),headings.end(),c.group)==headings.end())
-                    headings.push_back(c.group);
+                for (auto &group : c.groups)
+                    if (std::find(names.begin(),names.end(),group)==names.end()) names.push_back(group);
             }
-            if (groupOffline) headings.push_back(offline);
+            if (groupOffline) names.push_back(offline);
         }
-        for (size_t g=0;g<headings.size();++g) {
-            const auto &group=headings[g];
+        for (size_t g=0;g<names.size();++g) {
+            const auto &group=names[g];
             std::vector<int> rows;
             for (int i=0;i<int(people.size());++i) {
                 const Contact &c=people[i];
                 bool match;
                 if (scene) match=g==(i<2 ? 0u : c.address.empty() ? 1u : 2u);
                 else if (!groups) match=g==size_t(c.state==Offline);
-                else if (groupOffline && c.state==Offline) match=g+1==headings.size();
-                else match=(!groupOffline || g+1<headings.size()) && group==c.group;
+                else if (groupOffline && c.state==Offline) match=g+1==names.size();
+                else match=(!groupOffline || g+1<names.size()) && std::find(c.groups.begin(),c.groups.end(),group)!=c.groups.end();
                 if (match && fold(c.name+" "+c.address).find(needle)!=std::string::npos) rows.push_back(i);
             }
             if (!needle.empty() && rows.empty()) continue;
             auto root=insert(TVI_ROOT,group+" ("+std::to_string(rows.size())+")",-1);
+            headings.push_back({root,group});
             for (int i : rows) {
                 auto &c=people[i];
                 std::string s=c.name;
-                if (c.state==Busy) s+=" (Busy)";
-                if (c.state==Away) s+=" (Away)";
+                if (!c.note.empty()) s+=" ("+c.note+")";
+                else if (c.state==Busy) s+=" (Busy)";
+                else if (c.state==Away) s+=" (Away)";
                 if ((scene || (groups && !groupOffline)) && c.state==Offline) s+=" (Offline)";
+                if (c.blocked) s+=" (Blocked)";
                 if (era==75 && i==0) s+=" - Synthwave";
                 insert(root,s,i);
             }
             TreeView_Expand(tree,root,TVE_EXPAND);
         }
         if (!TreeView_GetCount(tree)) insert(TVI_ROOT,"No contacts found",-1);
-        SendMessage(tree,WM_SETREDRAW,TRUE,0);
-        InvalidateRect(tree,nullptr,TRUE);
     }
 
+public:
     const Contact *selected(HTREEITEM row) const {
         if (!row) return nullptr;
         TVITEMA item{}; item.mask=TVIF_PARAM; item.hItem=row;
@@ -209,7 +258,7 @@ struct ContactView {
             buddy(dc,5,3,38,state);
             label(dc,{59,2,w-4,19},"My Status",RGB(131,129,123));
             arrow(dc,47,28);
-            label(dc,{59,18,w-4,39},name+" ("+status+")",ink,fonts().bold);
+            label(dc,{59,18,w-4,39},name.empty() ? status : name+" ("+status+")",ink,fonts().bold);
             fill(dc,{0,42,w,top},white);
             icon(dc,12,45,Mail);
             label(dc,{35,42,w-4,top},"Go to my e-mail inbox",blue,fonts().link);

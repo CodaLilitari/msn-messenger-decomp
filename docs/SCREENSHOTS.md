@@ -1,6 +1,6 @@
 # MSN Messenger & Windows Live Messenger Screenshots & Visual Gallery (`5.0` – `2012`)
 
-> This gallery predates the window reconstruction. See the [current GUI guide](GUI.md) for the updated layouts and offline preview commands.
+> **These pictures show earlier builds.** Each program talks to a stand-in server inside itself (`--demo`), so "live" on this page does not mean a real service. The windows have been rebuilt since. See the [guide to the present windows](GUI.md), including [5.0 on a real server](GUI.md#sign-in-to-a-server-with-50).
 
 All screenshots below are **live captures of our clean-room rebuilt Win32 x86 binaries** compiled with `i686-w64-mingw32-g++` (statically linked runtime) and executed natively under Wine 10 (`wine64 explorer /desktop=...`) on a headless Xvfb display (`ffmpeg -f x11grab -draw_mouse 0`). Zero original Microsoft icons, bitmaps, sounds, or binaries are used.
 

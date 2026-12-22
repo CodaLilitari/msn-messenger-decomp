@@ -1,11 +1,12 @@
-// Clean-room decompilation of MSN Messenger 7.5 (7.5.0324) msgrapp.dll
+// Placeholder for msgrapp.dll of MSN Messenger 7.5 (7.5.0324). It has the original's export
+// table, so programs find the entry points they expect. The class factory creates nothing.
 // Retail ImageBase: 0x00400000 (26 RTTI types, 4 COM exports)
 //   @1 DllCanUnloadNow     @ 0x00403DBE
 //   @2 DllGetClassObject   @ 0x00405B34
 //   @3 DllRegisterServer   @ 0x0040679B
 //   @4 DllUnregisterServer @ 0x004067AA
 //
-// Hosts the Messenger Activities & Games COM integration surface.
+// Not rebuilt: the original hosts activities and games.
 
 #include <windows.h>
 

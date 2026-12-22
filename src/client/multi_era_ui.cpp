@@ -92,8 +92,6 @@ void RunLiveEraDemo() {
     }
     int alen = sizeof(a);
     getsockname(srv, reinterpret_cast<sockaddr *>(&a), &alen);
-    uint16_t port = ntohs(a.sin_port);
-
     std::string challenge = "15737020471493342784";
     std::string expectedDigest = msn::msnp::solve_chl_for_era(era, challenge);
     g_app.chlProof = expectedDigest.substr(0, 12) + "...";
@@ -328,11 +326,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow) {
     wc.lpszClassName = kMainCls;
     RegisterClassExA(&wc);
 
-    WNDCLASSEXA wcC = wc;
-    wcC.lpfnWndProc   = messenger::Conversation::proc;
-    wcC.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
-    wcC.lpszClassName = kConvCls;
-    RegisterClassExA(&wcC);
+    messenger::registerChat(kConvCls, hInst);
 
     const char *title=messenger::live ? "Windows Live Messenger" : "MSN Messenger";
     g_app.hwndMain = CreateWindowExA(0, kMainCls, title,

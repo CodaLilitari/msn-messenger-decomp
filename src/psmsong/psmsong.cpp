@@ -1,11 +1,12 @@
-// Clean-room decompilation of MSN Messenger 7.5 (7.5.0324) psmsong.dll
+// Placeholder for psmsong.dll of MSN Messenger 7.5 (7.5.0324). It has the original's export
+// table, so programs find the entry points they expect. The class factory creates nothing.
 // Retail ImageBase: 0x00400000 (22 RTTI types, 4 COM exports)
 //   @1 DllCanUnloadNow     @ 0x00404B05
 //   @2 DllGetClassObject   @ 0x00406769
 //   @3 DllRegisterServer   @ 0x00406DE2
 //   @4 DllUnregisterServer @ 0x00406DFC
 //
-// Bridges Windows Media Player "What I'm Listening To" track metadata to
+// Not rebuilt: the original hands the song playing in Windows Media Player to
 // msnmsgr.exe via WM_COPYDATA (class "MsnMsgrUIManager", dwData = 0x547).
 
 #include <windows.h>

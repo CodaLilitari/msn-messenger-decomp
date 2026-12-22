@@ -14,7 +14,8 @@ static constexpr const char *kVerProtocols      = "MSNP8 CVR0";
 static constexpr const char *kClientVersion     = "5.0.0540";
 static constexpr const char *kDefaultLocaleHex  = "0x0409";
 static constexpr const char *kDefaultHost       = "messenger.hotmail.com";
-static constexpr const char *kEscargotHost      = "m1.escargot.chat";
+// Named by https://escargot.chat/connecting in December 2026. Nothing connects to it by default.
+static constexpr const char *kEscargotHost      = "ds.escargot.nina.chat";
 static constexpr uint16_t    kDefaultPort       = 1863;
 static constexpr const char *kDefaultNexusUrl   = "https://nexus.passport.com/rdr/pprdr.asp";
 static constexpr const char *kRegKeyMsn         = "Software\\Microsoft\\MSNMessenger";
@@ -81,6 +82,12 @@ static constexpr uint32_t kSDG = make_fourcc('S','D','G',' ');
 static constexpr uint32_t kNFY = make_fourcc('N','F','Y',' ');
 static constexpr uint32_t kPUT = make_fourcc('P','U','T',' ');
 static constexpr uint32_t kDEL = make_fourcc('D','E','L',' ');
+static constexpr uint32_t kGCF = make_fourcc('G','C','F',' ');
+static constexpr uint32_t kIPG = make_fourcc('I','P','G',' ');
+static constexpr uint32_t kUBM = make_fourcc('U','B','M',' ');
+static constexpr uint32_t kUUM = make_fourcc('U','U','M',' ');
+// One group of the contact list. Not among the FourCC constants found in the retail program.
+static constexpr uint32_t kLSG = make_fourcc('L','S','G',' ');
 } // namespace cmd
 
 struct MsnpCommand {
@@ -95,6 +102,9 @@ struct MimeMessage {
     std::string body;
 };
 
+// Digits only, up to 4294967295. Signs, blanks and larger values are refused, and `out` is left alone.
+bool read_number(const std::string &text, uint32_t &out);
+
 struct Endpoint {
     std::string host = kDefaultHost;
     uint16_t port = kDefaultPort;
@@ -103,18 +113,30 @@ struct Endpoint {
 // Parse "host[:port]" server override string (as stored in HKCU\...\MSNMessenger\Server or XFR responses)
 bool parse_endpoint(const std::string &spec, Endpoint &out, uint16_t defaultPort = kDefaultPort);
 
-// Parse a single MSNP8 command (including trailing payload bytes if MSG/NOT/QRY).
-// Returns number of bytes consumed from `stream`, or 0 if incomplete/invalid.
+// Limits that keep a broken or hostile stream from filling memory. Real traffic is far smaller.
+static constexpr size_t kMaxLine    = 16 * 1024;
+static constexpr size_t kMaxPayload = 1024 * 1024;
+
+enum class ReadResult { Command, Incomplete, Invalid };
+
+// Take one command, with its payload if it has one, from the front of `stream`. `consumed` receives the
+// number of bytes used. After Invalid the stream cannot be followed any further.
+ReadResult read_command(const std::string &stream, MsnpCommand &out, size_t &consumed);
+
+// The same for callers that do not need to tell "wait for more" from "never valid". Both return 0.
 size_t parse_command(const std::string &stream, MsnpCommand &out);
 
 // Format MSNP8 client commands (matching CMNSNet / CSWBNet wire formatting)
 std::string format_ver(uint32_t trid);
 std::string format_cvr(uint32_t trid, const std::string &localeHex = kDefaultLocaleHex,
                        const std::string &osType = "winnt", const std::string &osVer = "5.1",
-                       const std::string &arch = "i386");
+                       const std::string &arch = "i386",
+                       const std::string &signInName = "");
 std::string format_usr_twn_init(uint32_t trid, const std::string &passportEmail);
 std::string format_usr_twn_ticket(uint32_t trid, const std::string &ticket);
-std::string format_chg(uint32_t trid, const std::string &statusCode);
+// The retail format is "%lu %s %d" (0x0045B73C). Servers ignore a status without the client's
+// capability number, so it is always sent. MSN Messenger 5.0 without a camera has none to report.
+std::string format_chg(uint32_t trid, const std::string &statusCode, uint32_t capabilities = 0);
 
 // Binary-verified CMNSNet::SendQRY (msnmsgr.exe 0x004855D0..0x004856CF):
 // Validates productId (1..64 bytes, no CR/LF) and digest (<= 256 bytes),

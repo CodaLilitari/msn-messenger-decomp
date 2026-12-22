@@ -1,36 +1,40 @@
-# MSN Messenger & Windows Live Messenger Decompilation Status Ledger (`5.0` – `2012`)
+# Status of every program, library and protocol part
 
-Baselines: **6/6 unmodified Archive.org installers verified** (`5.0.0540`, `6.2.0205`, `7.5.0324`, `8.5.1302`, `14.0.8117`, `16.4.3528-core`) via `tools/verify_reference.py`.
-Automated parity checker: `tools/check_export_parity.py` (**28/28 exact ordinal+name exports across 5 rebuilt DLLs**; **11 standalone Win32 x86 binaries** built cleanly).
+What the code in this repository really does. "Checked" names the test that shows it. An original can export ten functions and do a hundred things behind them, so a matching export table is listed separately from working code.
 
-## Built Binaries & DLLs
+## Programs and libraries
 
-| Target Binary | Era / Dialect | Exports | Status | Notes |
-|---|---|---:|---|---|
-| `msmsgs.exe` (`dgstub`) | `5.0` / `6.2` | 0 | **Decompiled & Building** | 100% instruction-verified (`0x00401F60..0x00401FA2`) |
-| `msgsc.dll` | `5.0` / `6.2` / `7.5` | 2/2 | **Decompiled & Building** | Exact ordinal+name parity (`@1 DllCanUnloadNow`, `@2 DllGetClassObject`) + all 9 CLSIDs |
-| `psmsong.dll` | `7.5` (`MSNP12`) | 4/4 | **Decompiled & Building** | Exact parity (`@1..@4`); WMP "What I'm Listening To" (`UUX <CurrentMedia>`) |
-| `msgrapp.dll` | `7.5` (`MSNP12`) | 4/4 | **Decompiled & Building** | Exact parity (`@1..@4`); Activities & Games COM host |
-| `transp.dll` | `14.0` (`MSNP18`) | 8/8 | **Decompiled & Building** | Exact parity (`@1..@8`); WLM 2009 transport & ObjectStore factory |
-| `presim.dll` | `16.4` (`MSNP21`) | 10/10 | **Decompiled & Building** | Exact parity (`@1..@10`); WLM 2012 `MSNP17..MSNP21` identity & platform factories |
-| `msnmsgr.exe` | `5.0.0540` (`MSNP8`) | 0 | **Interactive Win32 UI + Live Demo** | `CMSBLWindow`, `CIMesg`, `CSignOnDlg`, `CPopupMsg`, WinHTTP TLS 1.2/1.3, live MSNP8 loopback |
-| `msn62.exe` | `6.2.0205` (`MSNP10`) | 0 | **Interactive Win32 UI + Live Demo** | DirectUI-inspired glossy theme, Display Picture tiles, `<msnobj>`, live MSNSLP/1.0 P2P transfer |
-| `msn75.exe` | `7.5.0324` (`MSNP12`) | 0 | **Interactive Win32 UI + Live Demo** | Personal Message + Now Playing (`UUX`), `Nudge!`, Winks/Voice bar, 64-bit `CHL` (`0x007B221A`) |
-| `wlm85.exe` | `8.5.1302` (`MSNP15`) | 0 | **Interactive Win32 UI + Live Demo** | Aero Aqua header, Contact Filter, SOAP RPS/SSO + `ABFindAll` + `OIM` + Shared Folders |
-| `wlm2009.exe` | `14.0.8117` (`MSNP18`) | 0 | **Interactive Win32 UI + Live Demo** | Scene header (`<msnobj Type="12">`), square status frames, MPOP `{GUID}`, Circles, What's New |
-| `msn5_cli` (host) | `MSNP8` | — | **Building** | Portable Linux/macOS/Windows terminal client for Escargot / LAN servers |
+| File | Release | Exports | What it does today |
+| --- | --- | ---: | --- |
+| `msnmsgr.exe` | 5.0.0540 | none | **Signs in to a server.** Contact list, groups, blocking, status, conversations, alerts. [What is missing](GUI_PARITY.md#msn-messenger-500540) |
+| `msn62.exe`, `msn75.exe`, `wlm85.exe`, `wlm2009.exe` | 6.2 to 2009 | none | Offline windows with sample contacts. `--demo` runs their protocol against a stand-in inside the same program |
+| `msmsgs.exe` | 5.0 | none | **Complete.** A launcher that starts `msnmsgr.exe`, as at `0x00401F60` in the original |
+| `msgsc.dll` | 5.0 | 2 of 2 | Partly. Knows the nine class IDs and passes requests on to a registered Messenger program. The original's 157 KB of automation objects are not rebuilt, and `msnmsgr.exe` does not register itself |
+| `psmsong.dll` | 7.5 | 4 of 4 | Placeholder. The original hands the playing song from Windows Media Player to Messenger |
+| `msgrapp.dll` | 7.5 | 4 of 4 | Placeholder. The original hosts activities and games |
+| `transp.dll` | 2009 | 8 of 8 | Placeholder. The original carries the connection and picture transfers |
+| `presim.dll` | 2012 | 10 of 10 | Placeholder. The original holds identities, presence and the protocol |
+| `msn5_cli` | any | none | **Signs in**, shows the contact list, sends messages. Runs on Linux and macOS, too |
 
-## Protocol & Subsystem Breakdown (`MSNP8` – `MSNP21`)
+A placeholder has the original's export table, so that a program finds the entry points it expects. Its class factory creates nothing, and its service functions return `E_NOTIMPL`. The five messengers use none of these libraries. `tools/check_export_parity.py` compares the tables: 28 of 28 ordinals and names.
 
-| Subsystem | Eras | Status |
-|---|---|---|
-| MSNP8–MSNP21 FourCC Parser & Framing | `5.0`–`2012` | **Implemented & Tested** (`MSG`, `QRY`, `NOT`, `UUX`, `UBX`, `UBN`, `UUN`, `ADL`, `RML`, `FQY`, `SDG`, `NFY`) |
-| `CHL`/`QRY` Challenge Engine (MD5 + 64-bit Hash) | `5.0`–`2012` | **100% Decoded & Instruction-Verified** (`PROD0038`..`PROD0120`, `^ 0xB7` & plaintext, `0x007B221A`) |
-| Passport 1.4 Tweener & WinHTTP TLS 1.2/1.3 | `5.0`–`7.5` | **Implemented & Tested** (`CPassportLogin`, `win32_passport_http.cpp`) |
-| `<msnobj>` SHA-1/Base64 + MSNSLP/1.0 & MSNP2P v1 | `6.2`–`2009` | **Implemented & Live 4-Chunk TCP Test Passing** (`48`-byte header + 4-byte footer + reassembler) |
-| `UUX`/`UBX` PSM, `CurrentMedia`, Nudges & Winks | `7.5`–`2012` | **Implemented & Tested** (`ID: 1` Nudge, `ID: 2` Wink, `psmsong.dll` music string) |
-| SOAP Passport 3.0 RPS/SSO, `ABFindAll` & `OIM` | `8.5`–`2012` | **Implemented & Tested** (`RequestMultipleSecurityTokens`, `ABFindAll`, `Store2`, `<MD>`) |
-| MPOP `{MachineGUID}` & `PrivateEndpointData` | `2009`–`2012` | **Implemented & Live MSNP18 TCP Test Passing** |
-| Contact Model (`CBLObject`) & `CEmoticons` (57) | `5.0`–`2009` | **Implemented & Tested** |
-| Classic File Transfer (`MSNFTP`) | `5.0`–`6.2` | **Implemented & Live 5KB Multi-Chunk TCP Test Passing** |
-| Reference Binary Archival & RTTI Cataloging | `5.0`–`2012` | **6/6 Archives Verified** (`529 -> 1,215 -> 2,841 -> 4,795` RTTI types cataloged) |
+## Protocol library
+
+| Part | Releases | State | Checked |
+| --- | --- | --- | --- |
+| Reading commands (`msnp8_parser.cpp`) | all | Works. Broken and oversized commands end the connection | Unit tests, fuzzer |
+| A whole session (`live_client.cpp`) | 5.0 (`MSNP8`) | Works: sign-in, list, groups, blocking, status, name, conversations | Real server |
+| Passport 1.4 sign-in (`passport_twn.cpp`, `passport_http.cpp`) | 5.0 to 7.5 | Works. HTTPS on Windows only | Real server, over plain HTTP and over HTTPS. When the certificate cannot be trusted, nothing is sent |
+| Challenge answers (`msnp_chl.cpp`) | all | Work for both kinds of answer | Unit tests only. The Escargot version used here sends 5.0 clients no challenge |
+| Contact list (`bl_object.cpp`) | 5.0 | Follows every list command | Unit tests, real server |
+| Text messages (`message_text.cpp`) | all | Font, color, style, typing notices, any alphabet | Unit tests, fuzzer, real server |
+| Picture objects and peer packets (`msn_object.cpp`, `msnslp_p2p.cpp`) | 6.2 to 2009 | Reading, writing and reassembly. No program uses them for a transfer yet | Unit tests, fuzzer |
+| File transfer (`msnftp.cpp`) | 5.0, 6.2 | Invitations and data blocks. No program offers it yet | Unit tests, fuzzer |
+| Status messages, nudges, SOAP sign-in, address book, offline messages, several places | 7.5 to 2012 | Building and reading the data. There is no session for these protocol versions yet | Unit tests, fuzzer |
+| Emoticon shortcuts (`emoticons.cpp`) | 5.0 | All 58 in the table are recognized. The desktops offer 30 in the picker and show them as text | Unit tests |
+
+The unit tests used to be described as live tests of all versions. They talk to small stand-in servers inside the test program, which answer exactly as the client expects. Only the 5.0 protocol has met an independent server.
+
+## Original files
+
+`tools/verify_reference.py` checks the six original archives and `tools/unpack_reference.sh` unpacks them. `tools/rtti_dump.py` lists their classes: 529 in 5.0, 1,215 in 6.2, 2,841 in 7.5 and 4,795 in 8.5. The 2009 and 2012 programs contain none.

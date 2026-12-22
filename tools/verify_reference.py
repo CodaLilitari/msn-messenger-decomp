@@ -86,7 +86,7 @@ def main() -> int:
     for item in ARCHIVES:
         zpath = os.path.join(DL, item["name"])
         if not os.path.isfile(zpath):
-            print(f"[MISSING] {item['name']} ({item['era']})")
+            print(f"[MISSING] {item['name']} ({item['era']}). It belongs in reference/downloads/.")
             return 1
         data = open(zpath, "rb").read()
         sha1 = hashlib.sha1(data).hexdigest()
@@ -96,7 +96,7 @@ def main() -> int:
             return 2
         missing = [r for r in item["required"] if not os.path.isfile(os.path.join(EXT, r))]
         if missing:
-            print(f"[EXTRACT MISSING] {item['name']}: {', '.join(missing)}")
+            print(f"[EXTRACT MISSING] {item['name']}: {', '.join(missing)}. Run tools/unpack_reference.sh.")
             return 3
         print(f"[PASS] {item['name']:24s} ({len(data):>10,} B) sha256={sha256[:16]}...  {len(item['required'])} core modules")
         verified += 1

@@ -3,9 +3,25 @@
 
 namespace messenger {
 
+// The name and password boxes. The offline sample shows a fixed name and a static password placeholder
+// without an editable buffer or input handler. With a server they are real.
+inline void passportFields(HWND w,const std::string &account,bool online) {
+    for (int n : {3001,3002}) if (auto old=GetDlgItem(w,n)) DestroyWindow(old);
+    auto add=[&](int n,const wchar_t *kind,const std::string &text,DWORD flags,int label,int y) {
+        auto h=CreateWindowExW(0,kind,wide(text).c_str(),WS_CHILD|WS_VISIBLE|WS_BORDER|flags,130,y,163,21,w,id(n),
+                               GetModuleHandle(nullptr),nullptr);
+        SendMessage(h,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)),TRUE);
+        SetWindowPos(h,GetDlgItem(w,label),0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE); // Tab order
+        SendMessage(h,EM_SETLIMITTEXT,129,0);
+    };
+    add(3001,L"EDIT",account,WS_TABSTOP|ES_AUTOHSCROLL|(online ? 0 : ES_READONLY),3015,12);
+    if (online) add(3002,L"EDIT","",WS_TABSTOP|ES_AUTOHSCROLL|ES_PASSWORD,3016,93);
+    else add(3002,L"STATIC","",WS_DISABLED,3016,93);
+    ShowWindow(GetDlgItem(w,3017),online ? SW_HIDE : SW_SHOW);
+}
+
 // The English 5.0 and 6.2 dialog 201 templates both measure 275 x 119
 // dialog units. Use fixed 96-DPI control positions like the contact view.
-// A static password placeholder has no editable buffer or input handler.
 inline void passportControls(HWND w,const char *account,bool serverOption) {
     auto add=[&](int n,const char *kind,const char *text,DWORD flags,int x,int y,int width,int height=18) {
         auto h=child(w,n,kind,text,flags);
@@ -15,17 +31,15 @@ inline void passportControls(HWND w,const char *account,bool serverOption) {
     auto text=[&](const char *s,int x,int y,int width,DWORD flags=0) {
         add(-1,"STATIC",s,flags,x,y,width);
     };
-    text("Sign-in &name:",5,15,120,SS_RIGHT);
-    add(3001,"EDIT",account,WS_BORDER|WS_TABSTOP|ES_READONLY|ES_AUTOHSCROLL,130,12,163,21);
-    text("Offline sample",300,15,110);
+    add(3015,"STATIC","Sign-in &name:",SS_RIGHT,5,15,120);
+    add(3017,"STATIC","Offline sample",0,300,15,110);
     text("Examples:",56,40,69,SS_RIGHT);
     text("name_123@hotmail.com",130,40,160);
     text("myname@msn.com",130,56,160);
     text("example@passport.com",130,72,160);
     text("Need a Passport?",296,54,119,SS_CENTER|WS_DISABLED);
     text("Get one here",296,71,119,SS_CENTER|WS_DISABLED);
-    text("Password:",7,96,118,SS_RIGHT);
-    add(3002,"STATIC","",WS_BORDER|WS_DISABLED,130,93,163,21);
+    add(3016,"STATIC","&Password:",SS_RIGHT,7,96,118);
     add(3010,"BUTTON","Remember my name and password on this computer",
         WS_DISABLED|BS_CHECKBOX,11,124,389);
     add(3011,"STATIC","",SS_ETCHEDHORZ,10,151,396,2);
@@ -33,6 +47,7 @@ inline void passportControls(HWND w,const char *account,bool serverOption) {
     if (serverOption) add(3012,"BUTTON","&Server...",WS_TABSTOP,157,165,80,24);
     add(serverOption ? 3004 : IDOK,"BUTTON","OK",WS_TABSTOP|BS_DEFPUSHBUTTON,247,165,76,24);
     add(serverOption ? 3005 : IDCANCEL,"BUTTON","Cancel",WS_TABSTOP,329,165,76,24);
+    passportFields(w,account,false);
 }
 
 inline INT_PTR CALLBACK passportProc(HWND w,UINT msg,WPARAM wp,LPARAM) {

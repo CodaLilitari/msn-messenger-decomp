@@ -19,10 +19,11 @@ bool has_payload(uint32_t fourcc, size_t paramCount) {
         return paramCount >= 2; // Server ack like "ADL 5 OK" has non-numeric last param handled below
     }
     if (fourcc == cmd::kUBN || fourcc == cmd::kUUN || fourcc == cmd::kSDG ||
-        fourcc == cmd::kNFY || fourcc == cmd::kPUT || fourcc == cmd::kDEL) {
+        fourcc == cmd::kNFY || fourcc == cmd::kPUT || fourcc == cmd::kDEL ||
+        fourcc == cmd::kGCF || fourcc == cmd::kUBM || fourcc == cmd::kUUM) {
         return paramCount >= 2;
     }
-    return false;
+    return fourcc == cmd::kIPG && paramCount >= 1;
 }
 
 uint32_t verb_to_fourcc(const std::string &verb) {
@@ -35,70 +36,74 @@ uint32_t verb_to_fourcc(const std::string &verb) {
 
 } // namespace
 
-bool parse_endpoint(const std::string &spec, Endpoint &out, uint16_t defaultPort) {
-    if (spec.empty()) {
-        return false;
-    }
-    auto colon = spec.rfind(':');
-    if (colon == std::string::npos) {
-        out.host = spec;
-        out.port = defaultPort;
-        return !out.host.empty();
-    }
-    std::string host = spec.substr(0, colon);
-    std::string portStr = spec.substr(colon + 1);
-    if (host.empty() || portStr.empty()) {
-        return false;
-    }
-    char *end = nullptr;
-    unsigned long p = std::strtoul(portStr.c_str(), &end, 10);
-    if (!end || *end != '\0' || p == 0 || p > 65535) {
-        return false;
-    }
-    out.host = host;
-    out.port = static_cast<uint16_t>(p);
+bool read_number(const std::string &text, uint32_t &out) {
+    if (text.empty() || text.size() > 10 || text.find_first_not_of("0123456789") != std::string::npos) return false;
+    const unsigned long long value = std::strtoull(text.c_str(), nullptr, 10);
+    if (value > UINT32_MAX) return false;
+    out = static_cast<uint32_t>(value);
     return true;
 }
 
-size_t parse_command(const std::string &stream, MsnpCommand &out) {
-    const size_t eol = stream.find("\r\n");
-    if (eol == std::string::npos) {
-        return 0;
-    }
-    const std::string line = stream.substr(0, eol);
-    if (line.empty()) {
-        return 0;
-    }
-
-    std::istringstream iss(line);
-    std::string tok;
-    if (!(iss >> tok) || tok.size() != 3) {
-        return 0;
-    }
-
-    MsnpCommand cmdObj;
-    cmdObj.verb = tok;
-    cmdObj.fourcc = verb_to_fourcc(tok);
-    while (iss >> tok) {
-        cmdObj.params.push_back(tok);
-    }
-
-    size_t consumed = eol + 2;
-    if (has_payload(cmdObj.fourcc, cmdObj.params.size())) {
-        // Last token is the payload length in bytes (note: server acks like "ADL 5 OK" have non-numeric tail -> no payload)
-        const std::string &lenStr = cmdObj.params.back();
-        char *end = nullptr;
-        unsigned long payLen = std::strtoul(lenStr.c_str(), &end, 10);
-        if (end && *end == '\0' && !lenStr.empty()) {
-            if (stream.size() < consumed + payLen) {
-                return 0; // wait for remaining payload bytes
-            }
-            cmdObj.payload = stream.substr(consumed, payLen);
-            consumed += payLen;
+bool parse_endpoint(const std::string &spec, Endpoint &out, uint16_t defaultPort) {
+    if (spec.empty()) return false;
+    const size_t colon = spec.rfind(':');
+    Endpoint where{spec, defaultPort};
+    if (spec.front() == '[') { // [IPv6 address] with an optional port
+        const size_t close = spec.find(']');
+        if (close == std::string::npos || close < 2) return false;
+        where.host = spec.substr(1, close - 1);
+        if (close + 1 == spec.size()) {
+            out = where;
+            return true;
         }
+        if (close + 1 != colon) return false;
+    } else if (colon == std::string::npos || spec.find(':') != colon) {
+        // No port. Several colons mean a bare IPv6 address.
+        out = where;
+        return true;
+    } else {
+        where.host = spec.substr(0, colon);
     }
+    uint32_t port = 0;
+    if (where.host.empty() || !read_number(spec.substr(colon + 1), port) || port == 0 || port > 65535) return false;
+    where.port = static_cast<uint16_t>(port);
+    out = where;
+    return true;
+}
 
-    out = std::move(cmdObj);
+ReadResult read_command(const std::string &stream, MsnpCommand &out, size_t &consumed) {
+    consumed = 0;
+    size_t start = 0;
+    while (start < stream.size() && (stream[start] == '\r' || stream[start] == '\n')) ++start; // Blank lines
+    const size_t eol = stream.find('\n', start);
+    if (eol == std::string::npos) return stream.size() - start > kMaxLine ? ReadResult::Invalid : ReadResult::Incomplete;
+    if (eol - start > kMaxLine) return ReadResult::Invalid;
+
+    std::istringstream words(stream.substr(start, eol - start));
+    MsnpCommand command;
+    if (!(words >> command.verb) || command.verb.size() != 3) return ReadResult::Invalid;
+    command.fourcc = verb_to_fourcc(command.verb);
+    for (std::string word; words >> word;) command.params.push_back(word);
+
+    size_t used = eol + 1;
+    if (has_payload(command.fourcc, command.params.size())) {
+        // The last word is the payload length. An answer such as "ADL 5 OK" has no payload.
+        const std::string &last = command.params.back();
+        const bool number = last.find_first_not_of("0123456789") == std::string::npos;
+        uint32_t length = 0;
+        if (number && (!read_number(last, length) || length > kMaxPayload)) return ReadResult::Invalid;
+        if (stream.size() - used < length) return ReadResult::Incomplete;
+        command.payload = stream.substr(used, length);
+        used += length;
+    }
+    out = std::move(command);
+    consumed = used;
+    return ReadResult::Command;
+}
+
+size_t parse_command(const std::string &stream, MsnpCommand &out) {
+    size_t consumed = 0;
+    read_command(stream, out, consumed);
     return consumed;
 }
 
@@ -108,9 +113,11 @@ std::string format_ver(uint32_t trid) {
 
 std::string format_cvr(uint32_t trid, const std::string &localeHex,
                        const std::string &osType, const std::string &osVer,
-                       const std::string &arch) {
+                       const std::string &arch, const std::string &signInName) {
+    // The retail format at 0x0045A56C ends with the sign-in name.
     return "CVR " + std::to_string(trid) + " " + localeHex + " " + osType + " " +
-           osVer + " " + arch + " MSNMSGR " + kClientVersion + " MSMSGS\r\n";
+           osVer + " " + arch + " MSNMSGR " + kClientVersion + " MSMSGS" +
+           (signInName.empty() ? "" : " " + signInName) + "\r\n";
 }
 
 std::string format_usr_twn_init(uint32_t trid, const std::string &passportEmail) {
@@ -121,8 +128,8 @@ std::string format_usr_twn_ticket(uint32_t trid, const std::string &ticket) {
     return "USR " + std::to_string(trid) + " TWN S " + ticket + "\r\n";
 }
 
-std::string format_chg(uint32_t trid, const std::string &statusCode) {
-    return "CHG " + std::to_string(trid) + " " + statusCode + "\r\n";
+std::string format_chg(uint32_t trid, const std::string &statusCode, uint32_t capabilities) {
+    return "CHG " + std::to_string(trid) + " " + statusCode + " " + std::to_string(capabilities) + "\r\n";
 }
 
 std::optional<std::string> format_qry(uint32_t trid,
@@ -174,12 +181,8 @@ bool parse_mime_payload(const std::string &payload, MimeMessage &out) {
         std::string line = payload.substr(pos, next - pos);
         size_t colon = line.find(':');
         if (colon != std::string::npos) {
-            std::string key = line.substr(0, colon);
-            std::string val = line.substr(colon + 1);
-            while (!val.empty() && (val.front() == ' ' || val.front() == '\t')) {
-                val.erase(val.begin());
-            }
-            msg.headers[key] = val;
+            const size_t from = line.find_first_not_of(" \t", colon + 1);
+            msg.headers[line.substr(0, colon)] = from == std::string::npos ? "" : line.substr(from);
         }
         pos = next + 2;
     }

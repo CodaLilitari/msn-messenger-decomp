@@ -16,6 +16,7 @@ namespace msn::passport {
 struct TwnAuthResult {
     bool success = false;
     bool redirect = false;
+    bool refused = false;    // The name or password was not accepted
     std::string ticket;      // from-PP='...'
     std::string redirectUrl; // Location header on HTTP 302
     std::string errorDetail;

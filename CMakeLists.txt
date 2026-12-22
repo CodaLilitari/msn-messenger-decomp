@@ -12,14 +12,15 @@ set(MSN_CORE_SOURCES
     src/net/msnslp_p2p.cpp
     src/net/msnp_modern.cpp
     src/net/passport_twn.cpp
+    src/net/passport_http.cpp
     src/net/msnftp.cpp
+    src/net/tcp_stream.cpp
     src/net/mns_session.cpp
+    src/net/message_text.cpp
+    src/net/live_client.cpp
     src/core/bl_object.cpp
     src/core/emoticons.cpp
 )
-if(WIN32)
-    list(APPEND MSN_CORE_SOURCES src/net/win32_passport_http.cpp)
-endif()
 
 add_library(msn_msnp8 STATIC ${MSN_CORE_SOURCES})
 target_include_directories(msn_msnp8 PUBLIC
@@ -27,6 +28,8 @@ target_include_directories(msn_msnp8 PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/net
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core
 )
+find_package(Threads REQUIRED)
+target_link_libraries(msn_msnp8 PUBLIC Threads::Threads)
 if(WIN32)
     target_link_libraries(msn_msnp8 PUBLIC ws2_32 winhttp)
 endif()
@@ -38,14 +41,14 @@ if(WIN32)
         set(MSN_WIN32_LINK_FLAGS "-static-libgcc" "-static-libstdc++" "-Wl,-Bstatic" "-lwinpthread" "-Wl,-Bdynamic")
     endif()
 
-    # 100% decompiled dgstub (msmsgs.exe -> CreateProcessA("msnmsgr.exe", ...))
+    # The launcher msmsgs.exe, which starts msnmsgr.exe
     add_executable(msmsgs WIN32
         src/dgstub/msmsgs.cpp
         src/dgstub/msmsgs.rc
     )
     target_link_options(msmsgs PRIVATE ${MSN_WIN32_LINK_FLAGS})
 
-    # Decompiled msgsc.dll (COM Automation wrapper DLL, 2/2 exact export parity)
+    # msgsc.dll: both exports and the nine class IDs. The automation objects are not rebuilt.
     add_library(msgsc SHARED
         src/msgsc/msgsc.cpp
         src/msgsc/msgsc.def
@@ -58,7 +61,7 @@ if(WIN32)
         target_link_options(msgsc PRIVATE "-Wl,--enable-stdcall-fixup" ${MSN_WIN32_LINK_FLAGS})
     endif()
 
-    # Modernized MSN Messenger 5.0 client (msnmsgr.exe)
+    # MSN Messenger 5.0
     add_executable(msnmsgr WIN32
         src/client/main.cpp
         src/client/msnmsgr.rc
@@ -67,7 +70,7 @@ if(WIN32)
     target_link_libraries(msnmsgr PRIVATE msn_msnp8 ws2_32 winhttp comctl32 comdlg32 advapi32 user32 gdi32 shell32 ole32 gdiplus)
     target_link_options(msnmsgr PRIVATE ${MSN_WIN32_LINK_FLAGS})
 
-    # Companion era DLLs with 100% exact ordinal+name PE export parity (28/28 total across 5 DLLs)
+    # Placeholders with the export tables of four later libraries
     foreach(dll_spec
         "psmsong;src/psmsong/psmsong.cpp;src/psmsong/psmsong.def"
         "msgrapp;src/msgrapp/msgrapp.cpp;src/msgrapp/msgrapp.def"
@@ -85,7 +88,7 @@ if(WIN32)
         endif()
     endforeach()
 
-    # Multi-era standalone Win32 clients (6.2 MSNP10, 7.5 MSNP12, 8.5 MSNP15, WLM 2009 MSNP18)
+    # The later desktops, one source for four releases
     foreach(era_spec
         "msn62;62"
         "msn75;75"
@@ -101,19 +104,34 @@ if(WIN32)
     endforeach()
 else()
     enable_testing()
-    find_package(Threads REQUIRED)
 
     # Portable MSNP8 CLI client for Escargot / LAN servers
     add_executable(msn5_cli src/cli/msn5_cli.cpp)
     target_link_libraries(msn5_cli PRIVATE msn_msnp8)
 
     add_executable(test_msnp8 tests/test_msnp8.cpp)
-    target_link_libraries(test_msnp8 PRIVATE msn_msnp8 Threads::Threads)
+    target_link_libraries(test_msnp8 PRIVATE msn_msnp8)
     add_test(NAME test_msnp8 COMMAND test_msnp8)
 
     add_executable(test_msnp_eras tests/test_msnp_eras.cpp)
-    target_link_libraries(test_msnp_eras PRIVATE msn_msnp8 Threads::Threads)
+    target_link_libraries(test_msnp_eras PRIVATE msn_msnp8)
     add_test(NAME test_msnp_eras COMMAND test_msnp_eras)
+
+    # Needs a server. tools/check_live_server.sh starts a private one and runs this.
+    add_executable(test_live_server tests/test_live_server.cpp)
+    target_link_libraries(test_live_server PRIVATE msn_msnp8)
+
+    # Arbitrary bytes for everything that reads network data. See tests/fuzz_msn.cpp.
+    option(OPENMSN_FUZZ "Build the libFuzzer target (Clang only)" OFF)
+    if(OPENMSN_FUZZ)
+        # The other programs link the same library, so they need the checkers too.
+        target_compile_options(msn_msnp8 PRIVATE -fsanitize=fuzzer-no-link,address,undefined)
+        target_link_options(msn_msnp8 PUBLIC -fsanitize=fuzzer-no-link,address,undefined)
+        add_executable(fuzz_msn tests/fuzz_msn.cpp)
+        target_link_libraries(fuzz_msn PRIVATE msn_msnp8)
+        target_compile_options(fuzz_msn PRIVATE -fsanitize=fuzzer,address,undefined)
+        target_link_options(fuzz_msn PRIVATE -fsanitize=fuzzer,address,undefined)
+    endif()
 endif()
 
 # Optional interactive regression fixture. No original media required.
@@ -141,4 +159,23 @@ if(WIN32)
         target_include_directories(test_art_setup PRIVATE tests)
         target_link_options(test_art_setup PRIVATE -static)
     endif()
+
+    # Two and three desktops on a private server. tools/check_desktop.sh builds the server and runs this.
+    add_executable(live_desktop EXCLUDE_FROM_ALL tools/live_desktop.cpp)
+    add_dependencies(live_desktop msnmsgr)
+    target_link_libraries(live_desktop PRIVATE msn_msnp8 user32 comctl32 advapi32 crypt32)
+    if(MINGW)
+        target_link_options(live_desktop PRIVATE -static)
+    endif()
+
+    # The host tests of the library, as Windows programs
+    foreach(name test_msnp8 test_msnp_eras test_live_server)
+        add_executable(${name} EXCLUDE_FROM_ALL tests/${name}.cpp)
+        target_link_libraries(${name} PRIVATE msn_msnp8)
+        if(MINGW)
+            target_link_options(${name} PRIVATE -static)
+        endif()
+    endforeach()
+
+    add_custom_target(desktop_tests DEPENDS test_msnp8 test_msnp_eras test_live_server test_notifications test_sign_in test_art_setup live_desktop)
 endif()

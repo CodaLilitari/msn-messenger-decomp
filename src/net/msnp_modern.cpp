@@ -1,6 +1,8 @@
 #include "msnp_modern.h"
+#include "message_text.h"
 #include "msn_object.h"
 
+#include <cstdlib>
 #include <sstream>
 
 namespace msn::modern {
@@ -20,21 +22,50 @@ std::string xml_escape(const std::string &s) {
     return out;
 }
 
+void put_utf8(std::string &out, unsigned long code) {
+    if (code < 0x80) {
+        out += static_cast<char>(code);
+        return;
+    }
+    const int more = code < 0x800 ? 1 : code < 0x10000 ? 2 : 3;
+    out += static_cast<char>((0xFFu << (7 - more)) | (code >> (6 * more)));
+    for (int i = more - 1; i >= 0; --i) out += static_cast<char>(0x80 | ((code >> (6 * i)) & 0x3F));
+}
+
 std::string xml_unescape(const std::string &s) {
+    static const struct { const char *name; char text; } kNamed[] = {
+        {"amp", '&'}, {"lt", '<'}, {"gt", '>'}, {"quot", '"'}, {"apos", '\''}};
     std::string out;
     for (size_t i = 0; i < s.size(); ++i) {
-        if (s.compare(i, 5, "&amp;") == 0)  { out.push_back('&'); i += 4; }
-        else if (s.compare(i, 4, "&lt;") == 0)  { out.push_back('<'); i += 3; }
-        else if (s.compare(i, 4, "&gt;") == 0)  { out.push_back('>'); i += 3; }
-        else if (s.compare(i, 6, "&quot;") == 0){ out.push_back('"'); i += 5; }
-        else out.push_back(s[i]);
+        const size_t end = s[i] == '&' ? s.find(';', i) : std::string::npos;
+        if (end == std::string::npos || end - i > 10) {
+            out.push_back(s[i]);
+            continue;
+        }
+        const std::string name = s.substr(i + 1, end - i - 1);
+        const size_t before = out.size();
+        for (const auto &known : kNamed)
+            if (name == known.name) out.push_back(known.text);
+        if (name.size() > 1 && name[0] == '#') { // &#33; or &#x21;
+            const bool hex = name[1] == 'x' || name[1] == 'X';
+            const std::string digits = name.substr(hex ? 2 : 1);
+            const bool good = !digits.empty() &&
+                              digits.find_first_not_of(hex ? "0123456789abcdefABCDEF" : "0123456789") == std::string::npos;
+            const unsigned long code = good ? std::strtoul(digits.c_str(), nullptr, hex ? 16 : 10) : 0;
+            if (code > 0 && code < 0x110000 && (code < 0xD800 || code > 0xDFFF)) put_utf8(out, code);
+        }
+        if (out.size() == before) out.push_back('&'); // Not a reference after all
+        else i = end;
     }
     return out;
 }
 
 std::string extract_tag(const std::string &xml, const std::string &tag, size_t startPos = 0, size_t *nextPos = nullptr) {
-    std::string open = "<" + tag;
+    const std::string open = "<" + tag;
     size_t p = xml.find(open, startPos);
+    // The name ends there, so that <MD> is not taken for <M>
+    while (p != std::string::npos && xml.find_first_of(" \t\r\n/>", p + open.size()) != p + open.size())
+        p = xml.find(open, p + 1);
     if (p == std::string::npos) return {};
     size_t gt = xml.find('>', p + open.size());
     if (gt == std::string::npos) return {};
@@ -97,8 +128,12 @@ std::string build_nudge_mime() {
 }
 
 bool is_nudge_mime(const std::string &mimeBody) {
-    return mimeBody.find("text/x-msnmsgr-datacast") != std::string::npos &&
-           mimeBody.find("ID: 1") != std::string::npos;
+    msn::msnp8::MimeMessage outer{}, inner{};
+    if (!msn::msnp8::parse_mime_payload(mimeBody, outer) ||
+        msn::msnp8::content_type(outer) != "text/x-msnmsgr-datacast" ||
+        !msn::msnp8::parse_mime_payload(outer.body + "\r\n\r\n", inner)) return false;
+    const std::string *id = msn::msnp8::find_header(inner, "ID");
+    return id && *id == "1";
 }
 
 std::string build_wink_mime(const std::string &winkMsnObjectXml) {

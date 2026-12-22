@@ -25,7 +25,7 @@ struct AlertView {
     bool canPreview=false, keyboard=false, tracking=false;
     Event event=initial;
     Part hot=none,pressed=none,focus=body;
-    std::string sender;
+    std::string sender,words,address; // The words replace the usual second line
 
     void appendTo(HMENU menu,bool preview) {
         tools=menu;
@@ -117,10 +117,11 @@ struct AlertView {
         const char *detail=event==contact ? "has just signed in." :
                            era==75 ? "sent you a nudge!" :
                            era==85 ? "sent an offline message." : "sent an instant message.";
+        const std::string shownDetail=words.empty() ? detail : words;
         if (era<=62) {
             int y=(area.top+area.bottom)/2;
             label(dc,{8,y-19,width-8,y},sender,color,face,DT_CENTER);
-            label(dc,{8,y,width-8,y+18},detail,color,face,DT_CENTER);
+            label(dc,{8,y,width-8,y+18},shownDetail,color,face,DT_CENTER);
         } else if (event==places) {
             label(dc,{12,area.top+7,width-8,area.top+26},"You are signed in at two places.",color,face);
             label(dc,{12,area.top+27,width-8,area.bottom-2},"View these places",blue,fonts().link);
@@ -129,7 +130,7 @@ struct AlertView {
             int top=area.top+(live ? 5 : 2);
             photo(dc,9,top,tile,false,Online);
             label(dc,{15+tile,top+4,width-7,top+24},sender,color,over ? face : fonts().bold);
-            label(dc,{15+tile,top+24,width-7,top+44},detail,color,face);
+            label(dc,{15+tile,top+24,width-7,top+44},shownDetail,color,face);
         }
         if (keyboard) {
             auto target=bounds(focus);
@@ -261,12 +262,14 @@ struct AlertView {
         return false;
     }
 
-    void show(HWND owner,Event which,const std::string &name) {
+    void show(HWND owner,Event which,const std::string &name,const std::string &from={},const std::string &text={}) {
         if ((which==contact && !prefs.online) || (which==message && !prefs.message) ||
             (which==places && (!scene || !prefs.places))) return;
         dismiss();
         event=which;
         sender=name;
+        address=from;
+        words=text;
         main=owner;
         hot=pressed=none;
         focus=body;
@@ -321,13 +324,19 @@ struct AlertView {
         if (event==places) {
             prefs.show(owner,true);
         } else if (!people.empty()) {
-            Lookup lookup{chatClass,&people.front(),nullptr};
+            const Contact *target=&people.front();
+            if (!address.empty()) {
+                target=nullptr;
+                for (auto &c : people) if (fold(c.address)==fold(address)) target=&c;
+                if (!target) return true;
+            }
+            Lookup lookup{chatClass,target,nullptr};
             EnumThreadWindows(GetCurrentThreadId(),findChat,reinterpret_cast<LPARAM>(&lookup));
             if (lookup.match) {
                 if (IsIconic(lookup.match)) ShowWindow(lookup.match,SW_RESTORE);
                 SetForegroundWindow(lookup.match);
                 SetFocus(GetDlgItem(lookup.match,Conversation::inputId));
-            } else open(people.front());
+            } else open(*target);
         }
         return true;
     }

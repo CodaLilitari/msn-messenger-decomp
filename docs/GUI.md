@@ -1,6 +1,29 @@
 # Messenger window reconstruction
 
-The five desktop programs share Win32 controls. Each chooses its layout at compile time. The 2012 protocol profile has no desktop executable here.
+The five desktop programs share Win32 controls. Each chooses its layout at compile time. The 2012 protocol profile has no desktop executable here. MSN Messenger 5.0 can sign in to a server. The other four show sample data.
+
+## Sign in to a server with 5.0
+
+![The sign-in dialog with its Server part open](screenshots/live-msn5-signin.png)
+
+Choose **Sign In**, then **Server**. **Server** takes a name with an optional port. **Passport address** is the web address that checks your password. When it is empty, the client asks `https://<server>/rdr/pprdr.asp`. The line below says which address will be used and warns when it is not encrypted. The client remembers the server, the address and your sign-in name under `HKCU\Software\CodaLilitari\ClassicClients\MSN-5.0.0540`. It never stores a password. An empty **Server** brings back the offline sample.
+
+![Two people in a conversation, one of them typing](screenshots/live-msn5-chat.png)
+
+| Task | How |
+| --- | --- |
+| Add somebody | **Tools → Add a Contact**. The other person is asked whether you may see them |
+| Write to somebody | Double-click the name, or press Enter on it. Enter sends, Shift+Enter starts a new line, Alt+S and the Send button send, too |
+| Change the font and color of your messages | **Font** above the editor. It lasts until you close the program |
+| Bring in more people | **Invite Someone** in the conversation |
+| Block or allow, move or copy between groups, delete | Right-click the name. The Delete key and **Tools → Manage Contacts** delete, too |
+| Create, rename or delete a group | **Tools → Manage Groups**, or right-click a group's heading. **Tools → Sort Contacts By → Groups** shows the groups |
+| Change your name | Click your name at the top, then **Personal Settings** |
+| Change your status | Click your name at the top, or use **File → My Status** |
+
+A conversation that somebody else starts opens minimized, with an alert. The transcript follows the newest message unless you have scrolled up or selected text. When the connection ends, conversations stay open, and you can go on in them after signing in again.
+
+Dialog 201 (sign-in) and dialogs 221 (somebody added you) and 225 (invite someone) follow the English resources of the original, as do the menus 109, 200, 208, 223 and 30011. The Server part, the "Sign In..." panel in the main window, the small question for a name and the wording of error messages are ours. The original adds contacts through a wizard (`CAddWizard`). Here one dialog asks for the address.
 
 ## Try the windows offline
 
@@ -15,7 +38,7 @@ After the Win32 build, run any of the following from the build directory.
 .\wlm2009.exe --preview
 ```
 
-`--preview` uses local fixtures and opens a contact list, a conversation and a notification. It takes precedence over `--demo`, the existing loopback protocol exercise. A first launch, including `--preview`, asks which artwork to use. Choose **Use built-in artwork** for the default view or **Decide later** to try it without saving a choice. The 5.0 account dialog exposes the endpoint under **Server**. The name is read-only and password entry and retention are disabled. **OK** updates the endpoint for that run only.
+`--preview` uses local fixtures and opens a contact list, a conversation and a notification. It takes precedence over `--demo`, the existing loopback protocol exercise. A first launch, including `--preview`, asks which artwork to use. Choose **Use built-in artwork** for the default view or **Decide later** to try it without saving a choice. In 5.0 the sample needs no account: while no server is set, the name is read-only and there is no password box.
 
 Expand or collapse contact groups with their tree controls. Double-click a person or use Enter to open that conversation. Type into the Windows Live search box to filter the local roster by name or address. Enter opens a match. The compose field accepts Shift+Enter for a line break and Enter to append a local message. The smiley inserts text, the font menu changes input weight and the nudge button adds a transcript event from 7.5 onward. No contact is notified.
 
@@ -43,13 +66,13 @@ The optional [test_notifications](../tests/test_notifications.cpp) target runs t
 
 ## Try the sign-in screens
 
-The **Sign In** action from 6.2 onward opens local sample contacts. There is one fixed demonstration identity. Password boxes cannot receive text. Remembering accounts, automatic sign-in, account recovery, sign-up, privacy and service links are visual references only.
+From 6.2 onward, **Sign In** opens local sample contacts. There is one fixed demonstration identity, and password boxes cannot receive text. The same is true for 5.0 while no server is set. In all versions, remembering accounts, automatic sign-in, account recovery, sign-up, privacy and service links are visual references only.
 
 | MSN Messenger 5.0 | MSN Messenger 6.2 |
 | --- | --- |
 | ![5.0 local settings](screenshots/desktop-signon.png) | ![6.2 .NET Messenger Service dialog](screenshots/desktop-msn62-signon.png) |
 
-**5.0 and 6.2** use the same English dialog 201 geometry. Pass `--signon` to open it immediately. The [shared controls](../src/client/passport_dialog.h) follow the original 275 × 119 dialog units, including three example addresses, recovery button and Passport block. The 5.0 **Server** extension remains available for the existing settings flow. In 6.2, Escape or Cancel returns to the [signed-out window](screenshots/desktop-msn62-home-signon.png). Click **Sign In** to reopen the dialog and **OK** to view the sample roster.
+**5.0 and 6.2** use the same English dialog 201 geometry. Pass `--signon` to open it immediately. The [shared controls](../src/client/passport_dialog.h) follow the original 275 × 119 dialog units, including three example addresses, recovery button and Passport block. In 5.0 the **Server** button opens the [settings for a real server](#sign-in-to-a-server-with-50). In 6.2, Escape or Cancel returns to the [signed-out window](screenshots/desktop-msn62-home-signon.png). Click **Sign In** to reopen the dialog and **OK** to view the sample roster.
 
 | MSN Messenger 7.5 | Windows Live Messenger 8.5 | Windows Live Messenger 2009 |
 | --- | --- | --- |
@@ -73,11 +96,11 @@ Click the smiley in a conversation or press **Alt+Down** while typing. In MSN 5.
 
 ![Windows Live Messenger 2009 picker above the lower toolbar](screenshots/desktop-wlm2009-emoticons.png)
 
-These offline previews use built-in artwork. The [picker](../src/client/emoticon_picker.h) supports 30 shortcuts from the [local shortcut table](../src/core/emoticons.cpp). Selected artwork supplies the corresponding 19 × 19 image cells. The composer and transcript still show text shortcuts. See the [per-screen checklist](GUI_PARITY.md) for layout evidence and outstanding differences.
+These offline previews use built-in artwork. The [picker](../src/client/emoticon_picker.h) supports 30 shortcuts from the [local shortcut table](../src/core/emoticons.cpp). Selected artwork supplies the corresponding 19 × 19 image cells. The composer and transcript still show text shortcuts, also on a server. See the [per-screen checklist](GUI_PARITY.md) for layout evidence and outstanding differences.
 
 ## Change your status and organize contacts
 
-Click the status line beside your picture or use **File → My Status** in MSN Messenger and **File → Status** in Windows Live. The same checked menu opens either way. The display changes locally until the program exits. In 2009 the colored border on your picture also changes in open conversations.
+Click the status line beside your picture or use **File → My Status** in MSN Messenger and **File → Status** in Windows Live. The same checked menu opens either way. In 5.0 on a server the others see the change. Otherwise it is local and lasts until the program exits. In 2009 the colored border on your picture also changes in open conversations.
 
 | Versions | Status choices | Contact sorting |
 | --- | --- | --- |
@@ -86,7 +109,7 @@ Click the status line beside your picture or use **File → My Status** in MSN M
 | 8.5 | Seven choices with In a call in place of On The Phone | Contacts → Sort contacts by |
 | 2009 | Available, Busy, Away, Appear offline | Retains Favorites, Groups and Other Contacts |
 
-Choose **Groups** to see Friends and Work in the sample roster. Check **Group Offline Contacts Together** to collect offline members under one heading. Switch back with **Online / Offline** in MSN or **Status** in 8.5. Filtering in 8.5 follows the selected grouping. The 5.0 loopback display uses the first known group per contact. Group editing, synchronization and broadcasting presence are outside this local view.
+Choose **Groups** to see Friends and Work in the sample roster. Check **Group Offline Contacts Together** to collect offline members under one heading. Switch back with **Online / Offline** in MSN or **Status** in 8.5. Filtering in 8.5 follows the selected grouping. Groups on a server can be edited in 5.0. Everywhere else the sample's two groups are fixed.
 
 The command order and names follow the English msgslang.dll menu resources 200 and 223 for the five versions below. The [status menu](../src/client/status_menu.h) accounts for the change of command 40169 from Be Right Back to Away in 2009. The [contact list](../src/client/contact_view.h) uses the two sorting modes from menu 200 in releases through 8.5.
 
@@ -112,7 +135,7 @@ These are the clean builds running at 96 DPI under Wine 10. They use the built-i
 | 8.5.1302 | [2008 contact list](https://www.nybergh.net/notes/2008/05/10/microsoft-blocks-windows-live-messenger-messages-with-links-to-youtube/) and [8.5 beta conversation](https://news.softpedia.com/news/Preview-the-New-Windows-Live-Messenger-8-5-55751.shtml) | Pale gradient, contact filter, narrow icon row and right-side pictures. The beta is a placement reference. |
 | 14.0.8117 | [Scene and contact list](https://www.generation-nt.com/astuces/personnaliser-windows-live-messenger-2009-220681) and [conversation view](https://windows-live-messenger-2009.softonic.com/) | Status gems, Favorites, Groups, What's new, left-hand presence frames and formatting controls below the text |
 
-The references include different languages, user customization and OS themes. Native title bars and fonts follow the host. The layouts use 96-DPI pixel dimensions. GDI supplies the default drawings. Toolbars and side tabs include visual placements for commands without services. Web search, ads, mail, profile editing, media, sharing, winks and games are inactive. These programs do not supply live Messenger authentication or delivery through the GUI. The conversation log and drafts last only as long as that window. The screens are approximations of the listed releases.
+The references include different languages, user customization and OS themes. Native title bars and fonts follow the host. The layouts use 96-DPI pixel dimensions. GDI supplies the default drawings. Toolbars and side tabs include visual placements for commands without services. Web search, ads, mail, profile editing, media, sharing, winks and games are inactive. Only 5.0 signs in and delivers messages. The conversation log and drafts last only as long as that window. The screens are approximations of the listed releases.
 
 ## Choose artwork in the client
 
@@ -153,11 +176,21 @@ The original installation remains the user's own local reference. Keep original 
 
 ## Verification
 
+### 5.0 on a server
+
+Checked on 22 December 2026 under Wine 9.0, on a 1280 × 900 screen at 96 DPI with built-in artwork. The server was a private copy of Escargot on the same computer.
+
+- `tools/check_desktop.sh` runs three copies of the client and drives them with window messages. It covers choosing a server, a wrong password, a password page with `https`, signing in, adding each other, messages in several alphabets, typing notices, alerts, status, display names, three people in one conversation, groups, blocking, a second sign-in elsewhere and carrying on afterwards, somebody who is offline, removing a contact and signing out.
+- Real key presses and mouse clicks, sent through the X server: the Sign In button, typing the password and Enter, Alt+T and A for a new contact, letters with accents and Cyrillic, Shift+Enter, Enter, Alt+S, Tab from the editor to Send, a double-click on a contact and the right-click menu.
+- Dialogs, menus and conversations were looked at in pictures and compared with the original's resources, not with a running original.
+
+The script also passed [on Windows](#50-on-a-server-and-all-five-clients). Not checked: high DPI, the public Escargot service, and an original client on the other side.
+
 ### Sign-in checks
 
 The rebuilt x86 programs ran in a 934 × 660 Xvfb desktop under Wine with the existing 96-DPI profile. Screenshots above use built-in artwork only. The following checks passed.
 
-1. Start 5.0 with `--signon --built-in`. From OK use Shift+Tab and Enter to expand Server, then Escape to dismiss. The dialog expanded from 431 × 235 to 431 × 267 pixels in this environment.
+1. Start 5.0 with `--signon --built-in`. From OK use Shift+Tab and Enter to expand Server, then Escape to dismiss.
 2. Start 6.2 with the same switches. Escape returns to the signed-out view. Click Sign In, then press Enter in dialog 201 to see the roster.
 3. In 7.5, 8.5 and 2009 use Shift+Tab, Down and Enter on the signed-out view. The roster shows Busy. File → Sign Out restores the initial selection.
 4. Start each of the four later clients with `--preview --built-in`. Type an unsent draft. Sign out, verify the conversation disappears, maximize and restore the signed-out window, then use the mouse to enter the roster again. In each version the editor pixels changed after typing and matched the written draft after returning.
@@ -183,6 +216,27 @@ Build the optional Win32 target `test_art_setup` and run `test_art_setup.exe` on
 
 ## Windows regression results
 
+### 5.0 on a server, and all five clients
+
+Checked on 22 December 2026 with built-in artwork and a private copy of Escargot.
+
+| | Windows 11 Pro, build 26300 | Windows Server 2025 at GitHub |
+| --- | --- | --- |
+| Desktop | Hidden, 1280 × 720, 96 DPI | The visible one |
+| The client library, offline and on the server | Passed | Passed |
+| `test_art_setup`, `test_sign_in`, `test_notifications` | Passed | Passed |
+| `live_desktop`, the whole session [described above](#50-on-a-server) | Passed three times | Passed, now with every change |
+| A password page with `https` and a certificate that nobody vouches for | Refused. The server saw no password | Refused |
+| The same page when the computer trusts the certificate | Not run, because it would change the computer's list of trusted certificates | Signed in |
+
+Pictures of the session and of all five clients on Windows 11 showed one mistake, now corrected: the handle of the magnifying glass in the right-hand pane of 5.0 could not be seen.
+
+**Still open:** a visible screen with high DPI, a person with mouse and keyboard, and running originals beside them. The programs do not announce support for high DPI, so Windows draws them at 96 DPI and enlarges the picture.
+
+To repeat all of it, run `tools/check_desktop.sh` in Git Bash. It opens many windows and changes the settings of MSN Messenger, so it starts only with `CI=true`. Use a virtual machine for that.
+
+### Earlier tests without a server
+
 The MinGW-w64 x86 tests passed on isolated desktops in Windows 11 Pro build 26300 and Wine 10. Windows reported 96 logical DPI. Run the optional `test_art_setup` target's executable there to check the per-user dialog with simulated files. On Windows the original test binary returned error 740 before launch. Its new MinGW manifest requests the caller's existing privileges (`asInvoker`), and the test passed without elevation.
 
 **MSN Messenger and Windows Live Messenger**
@@ -193,4 +247,4 @@ Build the optional `test_sign_in` target. Run `test_sign_in.exe` next to the fiv
 
 Both `test_sign_in.exe` and `test_notifications.exe` passed on Windows 11 with all five rebuilt clients. The notification fixture checked work-area placement, the no-activation style, closing, keyboard access to settings, alert suppression, preservation of drafts and the 2009 places dialog. Timing and the visual match still need comparison.
 
-These checks drive controls with window messages. The gallery still shows Wine. A native visual comparison, physical keyboard and mouse tests, the system file picker and high DPI remain open.
+These checks drive controls with window messages. The gallery still shows Wine.
