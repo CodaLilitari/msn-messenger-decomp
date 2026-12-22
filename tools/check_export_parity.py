@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Verify exact ordinal + name PE export-table parity for rebuilt MSN Messenger / WLM DLLs (5.0–2012)."""
+"""Compare the export tables of the rebuilt DLLs with the originals: every ordinal and every name.
+
+This says that other programs find the same entry points. It says nothing about what those do.
+Needs the unpacked originals (tools/unpack_reference.sh) and a Windows build in build-win32/.
+"""
 import os
 import sys
 import pefile
@@ -19,6 +23,10 @@ BUILD_DIR = os.path.join(ROOT, "build-win32")
 def main() -> int:
     total = 0
     for dll, ref_path in REF_MAP.items():
+        for needed in (ref_path, os.path.join(BUILD_DIR, dll)):
+            if not os.path.isfile(needed):
+                print(f"[MISSING] {os.path.relpath(needed, ROOT)}")
+                return 2
         ref = pefile.PE(ref_path, fast_load=False)
         our = pefile.PE(os.path.join(BUILD_DIR, dll), fast_load=False)
         ref_exp = sorted((s.ordinal, s.name.decode()) for s in ref.DIRECTORY_ENTRY_EXPORT.symbols)
@@ -28,7 +36,7 @@ def main() -> int:
             return 1
         print(f"[PASS] {dll:15s}: {len(our_exp):2d}/{len(ref_exp):2d} exact ordinal+name exports")
         total += len(our_exp)
-    print(f"ALL {len(REF_MAP)} MSN / WLM DLLs verified ({total}/{total} exports match 100%).")
+    print(f"All {len(REF_MAP)} export tables match ({total} of {total} ordinals and names).")
     return 0
 
 

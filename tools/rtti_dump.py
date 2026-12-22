@@ -30,7 +30,8 @@ def extract_rtti(fp: str) -> dict:
 
     td_by_va = {}
     for start, _, data, _ in sec_ranges:
-        for m in re.finditer(rb"\.\?A[VU][^\x00]{1,240}\x00", data):
+        # Names of templates run to several hundred characters
+        for m in re.finditer(rb"\.\?A[VU][^\x00]{1,4000}\x00", data):
             if m.start() < 8:
                 continue
             td_by_va[start + m.start() - 8] = m.group(0)[:-1].decode("ascii", "replace")
@@ -96,7 +97,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
     res = extract_rtti(args.pe_path)
-    print(f"Extracted {res['type_count']} TypeDescriptors, {res['vtable_count']} VTables.")
+    print(f"{res['type_count']} classes and structs, {res['vtable_count']} virtual tables.")
     if args.out:
         with open(args.out, "w") as f:
             json.dump(res, f, indent=2)

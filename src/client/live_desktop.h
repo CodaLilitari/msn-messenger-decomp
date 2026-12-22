@@ -16,6 +16,8 @@ struct LiveDesktop final : ConversationHost {
     using Event=msn::net::LiveEvent;
     using Kind=Event::Kind;
     static constexpr UINT eventMessage=WM_APP+50;
+    // A dialog that is closing can swallow a posted message, so waiting events are also looked for twice a second.
+    static constexpr UINT_PTR eventTimer=50;
 
     // Retail command numbers from menus 200, 208, 223 and 30011
     static constexpr UINT addContact=40282,deleteContact=40289,addGroup=40271,personalSettings=40026,
@@ -52,6 +54,7 @@ struct LiveDesktop final : ConversationHost {
             }
             if (first) PostMessageW(w,eventMessage,0,reinterpret_cast<LPARAM>(s));
         });
+        SetTimer(w,eventTimer,500,nullptr);
         changed();
     }
 
@@ -59,6 +62,7 @@ struct LiveDesktop final : ConversationHost {
     void end() {
         reap();
         if (!session) return;
+        KillTimer(frame,eventTimer);
         session->client.cancel();
         retired.push_back(std::move(session));
         signedOn=false;
@@ -78,6 +82,8 @@ struct LiveDesktop final : ConversationHost {
         }
         retired.clear();
     }
+
+    void poll() { drain(reinterpret_cast<LPARAM>(session.get())); }
 
     void drain(LPARAM from) {
         if (!session || from!=reinterpret_cast<LPARAM>(session.get())) return;

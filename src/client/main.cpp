@@ -333,6 +333,10 @@ LRESULT CALLBACK CMSBLWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
         case LiveDesktop::eventMessage:
             live.drain(lParam);
             return 0;
+        case WM_TIMER:
+            if (wParam!=LiveDesktop::eventTimer) break;
+            live.poll();
+            return 0;
         case WM_GETMINMAXINFO:
             reinterpret_cast<MINMAXINFO *>(lParam)->ptMinTrackSize={230,268};
             return 0;

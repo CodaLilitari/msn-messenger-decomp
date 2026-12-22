@@ -331,6 +331,22 @@ void Everything() {
     CHECK(ann.shows("Online (1), " + fancy + ","));
     std::puts("status and display name");
 
+    // News that arrives just as a dialog closes. The dialog can swallow the message that announces it.
+    for (int i = 0; i < 24; ++i) {
+        Choose(ann.frame(), 40026);
+        HWND dialog = ann.find(Dialog, "Personal Settings");
+        NEED(dialog);
+        Choose(ben.frame(), i % 2 ? 40166 : 40168);
+        Sleep(static_cast<DWORD>(i % 8) * 3);
+        SendMessageA(dialog, WM_COMMAND, IDCANCEL, 0);
+        CHECK(Await([&] { return !IsWindow(dialog); }));
+    }
+    Choose(ben.frame(), 40168);
+    CHECK(ann.shows("Online (1), " + fancy + " (Busy),"));
+    Choose(ben.frame(), 40166);
+    CHECK(ann.shows("Online (1), " + fancy + ","));
+    std::puts("news while a dialog closes");
+
     // Three people
     NEED(cat.start(cat.live() + " --signon") && cat.sign_in(password) && cat.ready());
     PostMessageA(toBen, WM_COMMAND, Invite, 0);
