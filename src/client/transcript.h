@@ -52,14 +52,22 @@ struct Transcript {
     }
 
 private:
+    // Whether the last line is in view. A scroll bar that is not needed yet cannot tell.
+    bool atEnd() const {
+        GETTEXTLENGTHEX count{GTL_NUMCHARS|GTL_PRECISE,1200};
+        const auto length=SendMessageW(edit,EM_GETTEXTLENGTHEX,reinterpret_cast<WPARAM>(&count),0);
+        POINTL last{};
+        SendMessageW(edit,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&last),length);
+        RECT area{};
+        GetClientRect(edit,&area);
+        return last.y<area.bottom+20;
+    }
+
     void append(const std::string &text,const MessageStyle &style,int indent) const {
         // Someone reading older lines or copying some text is not disturbed.
         CHARRANGE kept{};
         SendMessageW(edit,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&kept));
-        SCROLLINFO bar{};
-        bar.cbSize=sizeof(bar);
-        bar.fMask=SIF_ALL;
-        const bool follow=!GetScrollInfo(edit,SB_VERT,&bar) || !bar.nMax || bar.nPos+int(bar.nPage)>=bar.nMax-20;
+        const bool follow=atEnd();
         POINT top{};
         SendMessageW(edit,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&top));
         if (!follow) SendMessageW(edit,WM_SETREDRAW,FALSE,0);
@@ -86,7 +94,7 @@ private:
         } else {
             SendMessageW(edit,EM_SETSCROLLPOS,0,reinterpret_cast<LPARAM>(&top));
             SendMessageW(edit,WM_SETREDRAW,TRUE,0);
-            InvalidateRect(edit,nullptr,TRUE);
+            RedrawWindow(edit,nullptr,nullptr,RDW_ERASE|RDW_FRAME|RDW_INVALIDATE);
         }
     }
 };

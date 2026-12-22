@@ -317,6 +317,17 @@ void Everything() {
     CHECK(!Has(toAnn, Log, "\r\n   \r\n"));
     std::puts("messages, typing notices and alerts");
 
+    // A long conversation follows the newest line, except for somebody who scrolled up to read.
+    auto firstLine = [](HWND w) { return SendDlgItemMessageW(w, Log, EM_GETFIRSTVISIBLELINE, 0, 0); };
+    for (int i = 1; i <= 5; ++i) Desk::say(toBen, "Part " + std::to_string(i) + "\r\nof a message\r\nthat is\r\nseveral lines\r\ntall");
+    CHECK(Gets(toAnn, Log, "Part 5"));
+    CHECK(Await([&] { return firstLine(toBen) > 5 && firstLine(toAnn) > 5; }));
+    SendDlgItemMessageW(toAnn, Log, WM_VSCROLL, SB_TOP, 0);
+    CHECK(firstLine(toAnn) == 0);
+    Desk::say(toBen, "Still reading?");
+    CHECK(Gets(toAnn, Log, "Still reading?") && firstLine(toAnn) == 0 && firstLine(toBen) > 5);
+    std::puts("following a long conversation");
+
     // Status and name
     Choose(ben.frame(), 40168);
     CHECK(ann.shows("Online (1), " + names[1] + " (Busy),"));
