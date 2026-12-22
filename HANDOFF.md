@@ -1,10 +1,10 @@
 # Handoff
 
-Last updated 22 December 2026 by Red (Claude). Branch `red/live-sign-in`, not merged yet.
+Last updated 22 December 2026 by Red (Claude). Merged into `main` the same day, from `red/live-sign-in`.
 
 ## Where it stands
 
-- **MSN Messenger 5.0 signs in to a real server.** Before this branch the client could check a password there but never load a contact list, although the README said it was verified. It took every line for the reply it was waiting for, and a real server sends other lines in between. The old tests used stand-in servers that answered in exactly the expected order.
+- **MSN Messenger 5.0 signs in to a real server.** Before 22 December the client could check a password there but never load a contact list, although the README said it was verified. It took every line for the reply it was waiting for, and a real server sends other lines in between. The old tests used stand-in servers that answered in exactly the expected order.
 - **The 5.0 desktop is live.** With a server set, the contact list, groups, blocking, status, display names, alerts and conversations between two or more people work. Without one it is the offline sample it was.
 - **6.2, 7.5, 8.5 and 2009 are still offline samples.** Their protocol code builds and reads data, but there is no session for it.
 - **Four of the five libraries are placeholders** with the right export table: `psmsong`, `msgrapp`, `transp` and `presim`. `msgsc` does a little. The [status table](docs/DECOMP_STATUS.md) now says so.
