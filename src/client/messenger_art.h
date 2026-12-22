@@ -204,9 +204,11 @@ inline void icon(HDC dc,int x,int y,Icon type) {
         shape(dc,{x,y,x+17,y+17},white,RGB(197,9,16),-1);
         line(dc,x+2,y+3,x+15,y+16,RGB(197,9,16));
         line(dc,x+2,y+2,x+15,y+15,RGB(197,9,16));break;
-    case Find:
+    case Find: {
+        const auto grip=era==50 ? gold : dark; // The blue task pane of 5.0 would swallow a blue one.
         shape(dc,{x+5,y+1,x+16,y+12},white,dark,-1);
-        line(dc,x+6,y+10,x,y+16,dark);line(dc,x+7,y+10,x+1,y+16,dark);break;
+        line(dc,x+6,y+10,x,y+16,grip);line(dc,x+7,y+10,x+1,y+16,grip);break;
+    }
     }
 }
 
