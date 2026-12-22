@@ -260,7 +260,8 @@ int main() {
     EXPECT(ben.take(Kind::Joined, event) && event.chat == typed && event.people.size() == 2);
     ann.client.send_message(early, "Hello, both");
     EXPECT(ben.take(Kind::Message, event, says("Hello, both")) && event.chat == typed);
-    EXPECT(cat.take(Kind::Message, event, says("Hello, both")) && event.people.empty());
+    // Cat was brought in, so the message has to say who else is there.
+    EXPECT(cat.take(Kind::Message, event, says("Hello, both")) && event.people.size() == 2);
     cat.client.send_message(event.chat, "Hello from Cat");
     EXPECT(ann.take(Kind::Message, event, says("Hello from Cat")) && event.chat == early);
     EXPECT(ben.take(Kind::Message, event, says("Hello from Cat")) && event.chat == typed);

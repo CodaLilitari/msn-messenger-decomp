@@ -479,7 +479,10 @@ int WINAPI WinMain(HINSTANCE hInstance,
         live.start(signOn.connection,name,std::move(password));
     };
     live.changed=ShowPanel;
-    live.failed=[](bool refused) { if (refused) signOn.open(g_module.hwndMain,340,80); };
+    live.failed=[](const std::string &text, bool refused) {
+        if (refused) signOn.open(g_module.hwndMain,340,80); // Try again. The name is filled in.
+        messenger::showNotice(signOn.window ? signOn.window : g_module.hwndMain,text);
+    };
 
     INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_TREEVIEW_CLASSES | ICC_BAR_CLASSES};
     InitCommonControlsEx(&icc);

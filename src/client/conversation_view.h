@@ -75,11 +75,6 @@ struct Conversation {
             if (!history.empty()) Transcript{log}.notice(trimmed(history)+"\n");
         }
         SetWindowSubclass(input,typing,1,0);
-        if (host) {
-            child(w,blockId,"BUTTON","&Block",BS_OWNERDRAW|WS_TABSTOP);
-            child(w,inviteId,"BUTTON","&Invite Someone",BS_OWNERDRAW|WS_TABSTOP);
-            child(w,noteId,"STATIC",status.c_str(),SS_LEFTNOWORDWRAP|SS_NOPREFIX|SS_ENDELLIPSIS);
-        }
         if (!scene) {
             child(w,sendId,"BUTTON","&Send",BS_DEFPUSHBUTTON|WS_TABSTOP|WS_DISABLED);
             if(era==75) child(w,207,"BUTTON","Search",WS_DISABLED);
@@ -87,6 +82,11 @@ struct Conversation {
         child(w,smileId,"BUTTON","Emoticons",BS_OWNERDRAW|WS_TABSTOP);
         child(w,fontId,"BUTTON","Font",BS_OWNERDRAW|WS_TABSTOP);
         if(era>=75) child(w,nudgeId,"BUTTON","Send a nudge",BS_OWNERDRAW|WS_TABSTOP);
+        if (host) { // Last, so that Tab goes from the editor to Send
+            child(w,blockId,"BUTTON","&Block",BS_OWNERDRAW|WS_TABSTOP);
+            child(w,inviteId,"BUTTON","&Invite Someone",BS_OWNERDRAW|WS_TABSTOP);
+            child(w,noteId,"STATIC",status.c_str(),SS_LEFTNOWORDWRAP|SS_NOPREFIX|SS_ENDELLIPSIS);
+        }
     }
     void layout(HWND w,int width,int height) {
         int right=width-inset,bar=height-bottom;
@@ -211,7 +211,7 @@ struct Conversation {
         glass(dc,r);
         if (item.CtlID==blockId) {
             icon(dc,5,3,Block);
-            label(dc,{28,0,r.right,r.bottom},windowText(item.hwndItem),blue);
+            label(dc,{28,0,r.right,r.bottom},windowText(item.hwndItem),item.itemState&ODS_DISABLED ? RGB(140,150,170) : blue);
         } else if(item.CtlID==fontId) {
             label(dc,{4,0,24,r.bottom},"A",ink,fonts().title);
             if (!live) label(dc,{24,0,r.right,r.bottom},"Font");

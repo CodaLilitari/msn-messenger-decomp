@@ -140,7 +140,7 @@ private:
         add(serverId,"EDIT",connection.server,WS_BORDER|WS_TABSTOP|ES_AUTOHSCROLL,130,201,275,21);
         add(passportLabel,"STATIC","Pass&port address:",SS_RIGHT,7,230,118,18);
         add(passportId,"EDIT",connection.passport,WS_BORDER|WS_TABSTOP|ES_AUTOHSCROLL,130,227,275,21);
-        add(hintId,"STATIC","",SS_LEFTNOWORDWRAP,130,251,290,16);
+        add(hintId,"STATIC","",SS_RIGHT|SS_NOPREFIX,10,251,395,16);
         add(noteId,"STATIC","Messages travel unencrypted on servers of this kind. Use a password you use nowhere else. "
                             "Leave Server empty for the offline sample.",0,130,271,275,42);
         SendDlgItemMessageW(window,serverId,EM_SETLIMITTEXT,259,0);

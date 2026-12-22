@@ -30,7 +30,7 @@ struct LiveDesktop final : ConversationHost {
     bool signedOn=false;
     int step=0;                      // 1 connecting, 2 checking the password, 3 loading contacts
     std::function<void()> changed;   // The main window has something else to show
-    std::function<void(bool refused)> failed;
+    std::function<void(const std::string &text,bool refused)> failed;
 
     LiveDesktop(ContactView &list,const char *className) : contacts(list),chatClass(className) {}
 
@@ -510,8 +510,7 @@ private:
                 const bool refused=event.level==1;
                 const auto text=event.text;
                 end();
-                showNotice(frame,text);
-                failed(refused);
+                failed(text,refused);
                 break;
             }
             case Kind::SignedOff: {

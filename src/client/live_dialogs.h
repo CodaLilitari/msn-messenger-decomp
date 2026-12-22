@@ -42,7 +42,7 @@ inline void centerOver(HWND w,HWND owner) {
 
 inline void forgetDialog(HWND w) { openDialogs.erase(std::remove(openDialogs.begin(),openDialogs.end(),w),openDialogs.end()); }
 
-// Say something without stopping the rest of the client.
+// Say something without stopping the rest of the client. It stays above its owner.
 struct Notice {
     static INT_PTR CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         if (msg==WM_INITDIALOG) {
@@ -56,7 +56,7 @@ struct Notice {
     }
 };
 inline void showNotice(HWND owner,const std::string &text) {
-    auto w=CreateDialogParamW(GetModuleHandle(nullptr),MAKEINTRESOURCEW(IDD_NOTICE),nullptr,Notice::proc,
+    auto w=CreateDialogParamW(GetModuleHandle(nullptr),MAKEINTRESOURCEW(IDD_NOTICE),owner,Notice::proc,
                               reinterpret_cast<LPARAM>(&text));
     if (!w) return;
     centerOver(w,owner);
