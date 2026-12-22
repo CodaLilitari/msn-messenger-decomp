@@ -163,10 +163,19 @@ if(WIN32)
     # Two and three desktops on a private server. tools/check_desktop.sh builds the server and runs this.
     add_executable(live_desktop EXCLUDE_FROM_ALL tools/live_desktop.cpp)
     add_dependencies(live_desktop msnmsgr)
-    target_link_libraries(live_desktop PRIVATE msn_msnp8 user32 comctl32 advapi32)
+    target_link_libraries(live_desktop PRIVATE msn_msnp8 user32 comctl32 advapi32 crypt32)
     if(MINGW)
         target_link_options(live_desktop PRIVATE -static)
     endif()
 
-    add_custom_target(desktop_tests DEPENDS test_notifications test_sign_in test_art_setup live_desktop)
+    # The host tests of the library, as Windows programs
+    foreach(name test_msnp8 test_msnp_eras test_live_server)
+        add_executable(${name} EXCLUDE_FROM_ALL tests/${name}.cpp)
+        target_link_libraries(${name} PRIVATE msn_msnp8)
+        if(MINGW)
+            target_link_options(${name} PRIVATE -static)
+        endif()
+    endforeach()
+
+    add_custom_target(desktop_tests DEPENDS test_msnp8 test_msnp_eras test_live_server test_notifications test_sign_in test_art_setup live_desktop)
 endif()

@@ -8,11 +8,12 @@ https://gitlab.com/escargot-chat/server. Accounts come from MSN_NAMES (separated
 MSN_PASSWORD. The ports come from MSN_SERVER, MSN_ROOMS and MSN_PASSPORT_HOST, each host:port.
 
 Escargot listens on fixed ports of every network interface and always names an https password page.
-Here it listens on this computer only, on the given ports, and the password page uses plain http.
-So the live checks do not exercise TLS.
+Here it listens on this computer only, on the given ports. The password page uses plain http, or https
+when MSN_CERTIFICATE names a PEM file with a certificate for "localhost" and its key.
 """
 import asyncio
 import os
+import ssl
 import sys
 import types
 
@@ -21,6 +22,25 @@ def port(name):
     host, number = os.environ[name].rsplit(":", 1)
     assert host == "127.0.0.1", "The test server must stay on this computer."
     return int(number)
+
+
+class HyperLogLog:
+    """Stands in for the package HLL, which counts active people for the statistics and needs a C compiler."""
+
+    def __init__(self, k):
+        self.seen = set()
+
+    def add(self, value):
+        self.seen.add(value)
+
+    def cardinality(self):
+        return len(self.seen)
+
+    def registers(self):
+        return bytearray(1)
+
+    def set_registers(self, registers):
+        pass
 
 
 class Address(str):
@@ -32,6 +52,9 @@ class Address(str):
 
 def main():
     source, data = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+    # The server prints what it receives. On Windows a letter missing from the code page stopped it.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
     sys.path.insert(0, source)
     local = types.ModuleType("settings_local")
     local.DB = f"sqlite:///{data}/escargot.sqlite"
@@ -40,6 +63,8 @@ def main():
     local.TARGET_HOST = Address("127.0.0.1")
     local.LOGIN_HOST = local.STORAGE_HOST = "127.0.0.1"
     sys.modules["settings_local"] = local
+    sys.modules["HLL"] = types.ModuleType("HLL")
+    sys.modules["HLL"].HyperLogLog = HyperLogLog
     os.chdir(source)  # Templates are found relative to the source
 
     from core import db, stats
@@ -49,9 +74,14 @@ def main():
     from script.user import set_passwords
 
     ports = {1863: port("MSN_SERVER"), 1864: port("MSN_ROOMS"), 8081: port("MSN_PASSPORT_HOST")}
+    certificate = os.environ.get("MSN_CERTIFICATE")
     start = util.misc.Runner.__init__
 
     def local_only(self, host, number, **options):
+        if certificate and number == 8081:
+            options["ssl_context"] = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+            options["ssl_context"].load_cert_chain(certificate)
+            options["ssl_only"] = True
         start(self, "127.0.0.1", ports.get(number, 0), **options)
 
     util.misc.Runner.__init__ = local_only
@@ -69,11 +99,15 @@ def main():
     from aiohttp import web
     from front.msn.http import other
 
+    # Without a scheme, as the original page had it, the address means https.
+    where = f"localhost:{port('MSN_PASSPORT_HOST')}" if certificate else "http://" + os.environ["MSN_PASSPORT_HOST"]
+
     async def password_page(request):
-        return web.Response(headers={"PassportURLs": f"DALogin=http://{os.environ['MSN_PASSPORT_HOST']}{other.LOGIN_PATH}"})
+        return web.Response(headers={"PassportURLs": f"DALogin={where}{other.LOGIN_PATH}"})
 
     other.handle_nexus = password_page
-    asyncio.set_event_loop(asyncio.new_event_loop())
+    # The usual event loop of Windows hands over received data in a type that the server takes for text.
+    asyncio.set_event_loop(asyncio.SelectorEventLoop())
     import run_all
     run_all.main()
 

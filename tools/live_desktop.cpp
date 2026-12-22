@@ -3,9 +3,12 @@
 #include <winsock2.h>
 #include <windows.h>
 #include <commctrl.h>
+#include <wincrypt.h>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -131,7 +134,9 @@ struct Desk {
             }
             return false;
         });
-        if (w) SendMessageA(w, WM_COMMAND, answer, 0);
+        if (!right && w) std::printf("  it says \"%s\"\n", (Text(w, 1055) + Text(w, 0xFFFF)).c_str());
+        // Windows numbers the only button of its own notices like Cancel, Wine like OK.
+        if (w) SendMessageA(w, WM_COMMAND, GetDlgItem(w, answer) ? answer : IDCANCEL, 0);
         return right && Await([&] { return !IsWindow(w); });
     }
 
@@ -469,6 +474,38 @@ void Everything() {
     std::puts("signing out and closing");
 }
 
+// Only a private Wine profile learns to trust the certificate made for this test. Windows would have to ask its user.
+bool Trust(const char *file) {
+    if (!file || !GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version")) return false;
+    std::ifstream in(file, std::ios::binary);
+    const std::string der(std::istreambuf_iterator<char>(in), {});
+    HCERTSTORE store = CertOpenSystemStoreA(0, "ROOT");
+    const bool added = CertAddEncodedCertificateToStore(store, X509_ASN_ENCODING, reinterpret_cast<const BYTE *>(der.data()),
+                                                        static_cast<DWORD>(der.size()), CERT_STORE_ADD_REPLACE_EXISTING, nullptr);
+    CertCloseStore(store, 0);
+    return added;
+}
+
+// A password page with https. At first nobody vouches for it, so the password must stay here.
+void Encrypted() {
+    {
+        Desk ann(names[0]);
+        NEED(ann.start(ann.live() + " --signon"));
+        HWND form = ann.find(Form);
+        NEED(form);
+        Choose(form, Expand);
+        CHECK(Await([&] { return Shown(form, Hint); }) && !Has(form, Hint, "without encryption"));
+        NEED(ann.sign_in(password));
+        CHECK(ann.notice("so nothing was sent"));
+        CHECK(Await([&] { return Shown(ann.frame(), PanelButton); }));
+    }
+    std::puts("a password page with an unknown certificate is refused");
+    if (!Trust(std::getenv("MSN_TRUST"))) return;
+    Desk ann(names[0]); // Wine reads the list of trusted certificates once in each program.
+    NEED(ann.start(ann.live() + " --signon") && ann.sign_in(password) && ann.ready());
+    std::puts("signing in over https");
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -499,7 +536,8 @@ int main(int argc, char **argv) {
     WSAStartup(MAKEWORD(2, 2), &wsa);
     {
         Settings keep;
-        Everything();
+        if (argc > 1 && std::string(argv[1]) == "--https") Encrypted();
+        else Everything();
     }
     std::printf(failures ? "%d checks failed\n" : "PASS MSN Messenger 5.0 desktops work on this server\n", failures);
     return failures != 0;

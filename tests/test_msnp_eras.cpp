@@ -4,12 +4,8 @@
 #include <thread>
 #include <vector>
 
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
-
 #include "check.h"
+#include "test_sockets.h"
 #include "msn_eras.h"
 #include "msnp8.h"
 #include "msnp_chl.h"
@@ -17,16 +13,12 @@
 #include "msnslp_p2p.h"
 #include "msnp_modern.h"
 
-#ifndef MSG_NOSIGNAL
-#define MSG_NOSIGNAL 0
-#endif
-
 namespace {
 
 void send_all(int fd, const std::string &s) {
     size_t off = 0;
     while (off < s.size()) {
-        ssize_t n = ::send(fd, s.data() + off, s.size() - off, MSG_NOSIGNAL);
+        const int n = send_some(fd, s.data() + off, s.size() - off);
         CHECK(n > 0);
         off += static_cast<size_t>(n);
     }
@@ -40,14 +32,14 @@ bool recv_cmd(int fd, std::string &buf, msn::msnp8::MsnpCommand &out) {
             buf.erase(0, n);
             return true;
         }
-        ssize_t r = ::recv(fd, tmp, sizeof(tmp), 0);
+        const int r = receive_some(fd, tmp, sizeof(tmp));
         if (r <= 0) return false;
         buf.append(tmp, static_cast<size_t>(r));
     }
 }
 
 int bind_loopback(uint16_t &portOut) {
-    int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    int fd = tcp_socket();
     CHECK(fd >= 0);
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
@@ -62,7 +54,7 @@ int bind_loopback(uint16_t &portOut) {
 }
 
 int connect_loopback(uint16_t port) {
-    int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    int fd = tcp_socket();
     CHECK(fd >= 0);
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
@@ -144,7 +136,7 @@ void test_live_msnslp_p2p_over_tcp() {
     int srv = bind_loopback(port);
 
     std::thread serverThread([&]() {
-        int c = ::accept(srv, nullptr, nullptr);
+        int c = accept_one(srv);
         CHECK(c >= 0);
         std::string buf;
         msn::msnp8::MsnpCommand cmd{};
@@ -191,7 +183,7 @@ void test_live_msnslp_p2p_over_tcp() {
         CHECK(decode_p2p_packet(rawP2P.data(), rawP2P.size(), byePkt));
         CHECK(parse_slp_message(std::string(byePkt.payload.begin(), byePkt.payload.end()), slp));
         CHECK(slp.startLine.find("BYE MSNMSGR:") == 0);
-        ::close(c);
+        close_socket(c);
     });
 
     int cli = connect_loopback(port);
@@ -247,9 +239,9 @@ void test_live_msnslp_p2p_over_tcp() {
     std::string byeMime = wrap_switchboard_p2p_mime("andrei@escargot.chat", byeRaw);
     send_all(cli, "MSG 2 D " + std::to_string(byeMime.size()) + "\r\n" + byeMime);
 
-    ::close(cli);
+    close_socket(cli);
     serverThread.join();
-    ::close(srv);
+    close_socket(srv);
     std::cout << "[PASS] Live TCP MSNSLP/1.0 + 4-chunk 4,200B MSNP2P Display Picture transfer\n";
 }
 
@@ -315,7 +307,7 @@ void test_modern_msnp12_15_18_codecs_and_tcp() {
     int srv = bind_loopback(port);
     auto &wlm09 = get_era_profile(EraId::Wlm2009);
     std::thread ns([&]() {
-        int c = ::accept(srv, nullptr, nullptr);
+        int c = accept_one(srv);
         std::string b; msn::msnp8::MsnpCommand cmd{};
         CHECK(recv_cmd(c, b, cmd) && cmd.verb == "VER");
         send_all(c, "VER 1 MSNP18 CVR0\r\n");
@@ -331,7 +323,7 @@ void test_modern_msnp12_15_18_codecs_and_tcp() {
         CHECK(recv_cmd(c, b, cmd) && cmd.verb == "UUX");
         CHECK(cmd.payload.find("PrivateEndpointData") != std::string::npos);
         send_all(c, "UUX 5 0\r\n");
-        ::close(c);
+        close_socket(c);
     });
 
     int cli = connect_loopback(port);
@@ -347,9 +339,9 @@ void test_modern_msnp12_15_18_codecs_and_tcp() {
     CHECK(recv_cmd(cli, b, cmd) && cmd.verb == "QRY");
     send_all(cli, format_uux_endpoint_data(5, "Vespera-Workstation", wlm09.clientCapabilities));
     CHECK(recv_cmd(cli, b, cmd) && cmd.verb == "UUX");
-    ::close(cli);
+    close_socket(cli);
     ns.join();
-    ::close(srv);
+    close_socket(srv);
 
     std::cout << "[PASS] MSNP12 UUX/Nudge, MSNP15 SOAP RPS/ABService/OIM, and live MSNP18 MPOP TCP session\n";
 }

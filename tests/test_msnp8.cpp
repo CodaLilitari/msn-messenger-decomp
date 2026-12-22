@@ -3,14 +3,8 @@
 #include <thread>
 #include <vector>
 
-#ifndef _WIN32
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#endif
-
 #include "check.h"
+#include "test_sockets.h"
 #include "msn_com.h"
 #include "msn_res_ids.h"
 #include "msnp8.h"
@@ -22,10 +16,6 @@
 #include "emoticons.h"
 #include "message_text.h"
 #include "passport_http.h"
-
-#ifndef MSG_NOSIGNAL
-#define MSG_NOSIGNAL 0
-#endif
 
 using namespace msn::msnp8;
 
@@ -163,7 +153,6 @@ static void test_passport_tweener() {
         CHECK(!parse_web_address(bad, a));
 }
 
-#ifndef _WIN32
 static int bind_loopback(uint16_t &outPort);
 static bool send_str(int fd, const std::string &s);
 
@@ -173,19 +162,19 @@ struct WebServer {
         fd = bind_loopback(port);
         thread = std::thread([this] {
             for (const auto &answer : answers) {
-                const int c = ::accept(fd, nullptr, nullptr);
+                const int c = accept_one(fd);
                 std::string request;
                 char tmp[1024];
-                ssize_t n;
-                while (c >= 0 && request.find("\r\n\r\n") == std::string::npos && (n = ::recv(c, tmp, sizeof(tmp), 0)) > 0)
+                int n;
+                while (c >= 0 && request.find("\r\n\r\n") == std::string::npos && (n = receive_some(c, tmp, sizeof(tmp))) > 0)
                     request.append(tmp, static_cast<size_t>(n));
                 requests.push_back(request);
                 send_str(c, answer + "\r\n\r\n");
-                ::close(c);
+                close_socket(c);
             }
         });
     }
-    void finish() { thread.join(); ::close(fd); }
+    void finish() { thread.join(); close_socket(fd); }
     std::string url(const std::string &path) const { return "http://127.0.0.1:" + std::to_string(port) + path; }
 
     std::vector<std::string> answers, requests;
@@ -231,7 +220,6 @@ static void test_passport_requests() {
         CHECK(!result.success && !result.refused && !result.errorDetail.empty());
     }
 }
-#endif
 
 static void test_bl_object_and_msnftp() {
     msn::core::CBLObject bl;
@@ -267,12 +255,9 @@ static void test_bl_object_and_msnftp() {
     CHECK(decoded.data[0] == 'M' && decoded.data[4] == '!');
 }
 
-#ifndef _WIN32
 static int bind_loopback(uint16_t &outPort) {
-    int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    int fd = tcp_socket();
     CHECK(fd >= 0);
-    int opt = 1;
-    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
@@ -288,7 +273,7 @@ static int bind_loopback(uint16_t &outPort) {
 static bool send_str(int fd, const std::string &s) {
     size_t off = 0;
     while (off < s.size()) {
-        ssize_t n = ::send(fd, s.data() + off, s.size() - off, MSG_NOSIGNAL);
+        const int n = send_some(fd, s.data() + off, s.size() - off);
         if (n <= 0) return false;
         off += static_cast<size_t>(n);
     }
@@ -300,7 +285,7 @@ static bool recv_cmd(int fd, std::string &buf, MsnpCommand &out) {
     while (true) {
         size_t n = parse_command(buf, out);
         if (n > 0) { buf.erase(0, n); return true; }
-        ssize_t r = ::recv(fd, tmp, sizeof(tmp), 0);
+        const int r = receive_some(fd, tmp, sizeof(tmp));
         if (r <= 0) return false;
         buf.append(tmp, static_cast<size_t>(r));
     }
@@ -317,7 +302,7 @@ static void test_end_to_end_msnp8_loopback() {
 
     // 1. Mock Dispatch Server (redirects via XFR NS)
     std::thread dsThread([&]() {
-        int c = ::accept(dsSrv, nullptr, nullptr);
+        int c = accept_one(dsSrv);
         std::string buf; MsnpCommand cmd{};
         CHECK(recv_cmd(c, buf, cmd) && cmd.fourcc == cmd::kVER);
         CHECK(send_str(c, "VER 1 MSNP8 CVR0\r\n"));
@@ -325,12 +310,12 @@ static void test_end_to_end_msnp8_loopback() {
         CHECK(send_str(c, "CVR 2 5.0.0540 5.0.0540 5.0.0540 http://escargot.chat http://escargot.chat\r\n"));
         CHECK(recv_cmd(c, buf, cmd) && cmd.fourcc == cmd::kUSR);
         CHECK(send_str(c, "XFR 3 NS 127.0.0.1:" + std::to_string(nsPort) + " 0 127.0.0.1:" + std::to_string(dsPort) + "\r\n"));
-        ::close(c);
+        close_socket(c);
     });
 
     // 2. Mock Notification Server (TWN auth, SYN/LSG/LST, CHG, CHL/QRY, XFR SB)
     std::thread nsThread([&]() {
-        int c = ::accept(nsSrv, nullptr, nullptr);
+        int c = accept_one(nsSrv);
         std::string buf; MsnpCommand cmd{};
         CHECK(recv_cmd(c, buf, cmd) && cmd.fourcc == cmd::kVER);
         CHECK(send_str(c, "VER 1 MSNP8 CVR0\r\n"));
@@ -367,12 +352,12 @@ static void test_end_to_end_msnp8_loopback() {
 
         // Expect OUT on sign_out
         recv_cmd(c, buf, cmd);
-        ::close(c);
+        close_socket(c);
     });
 
     // 3. Mock Switchboard Server (USR, CAL -> JOI, MSG -> ACK + reply)
     std::thread sbThread([&]() {
-        int c = ::accept(sbSrv, nullptr, nullptr);
+        int c = accept_one(sbSrv);
         std::string buf; MsnpCommand cmd{};
         CHECK(recv_cmd(c, buf, cmd) && cmd.fourcc == cmd::kUSR);
         CHECK(send_str(c, "USR 1 OK vespera@escargot.chat Vespera\r\n"));
@@ -390,7 +375,7 @@ static void test_end_to_end_msnp8_loopback() {
             "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nCopy that, Vespera!";
         CHECK(send_str(c, "MSG andrei@escargot.chat Darkahn " + std::to_string(replyBody.size()) + "\r\n" + replyBody));
         recv_cmd(c, buf, cmd); // BYE
-        ::close(c);
+        close_socket(c);
     });
 
     // Drive real CMNSNet + CSWBNet client!
@@ -430,14 +415,13 @@ static void test_end_to_end_msnp8_loopback() {
     dsThread.join();
     nsThread.join();
     sbThread.join();
-    ::close(dsSrv);
-    ::close(nsSrv);
-    ::close(sbSrv);
+    close_socket(dsSrv);
+    close_socket(nsSrv);
+    close_socket(sbSrv);
 
     CHECK(qryMatched);
     CHECK(sbReceivedIm == "MSN Messenger 5.0 is alive!");
 }
-#endif
 
 static void test_emoticons() {
     CHECK(msn::core::CEmoticons::table_size() >= 50);
@@ -449,7 +433,6 @@ static void test_emoticons() {
     CHECK(toks[3].shortcut == "(M)" && toks[3].canonicalName == "msn_butterfly");
 }
 
-#ifndef _WIN32
 static void test_live_msnftp_loopback_transfer() {
     using namespace msn::msnftp;
     uint16_t ftpPort = 0;
@@ -463,7 +446,7 @@ static void test_live_msnftp_loopback_transfer() {
 
     std::string recvBye;
     std::thread senderThread([&]() {
-        int c = ::accept(srv, nullptr, nullptr);
+        int c = accept_one(srv);
         std::string buf;
         auto recvLine = [&]() -> std::string {
             char tmp[256];
@@ -474,7 +457,7 @@ static void test_live_msnftp_loopback_transfer() {
                     buf.erase(0, pos + 2);
                     return line;
                 }
-                ssize_t r = ::recv(c, tmp, sizeof(tmp), 0);
+                const int r = receive_some(c, tmp, sizeof(tmp));
                 CHECK(r > 0);
                 buf.append(tmp, static_cast<size_t>(r));
             }
@@ -495,10 +478,10 @@ static void test_live_msnftp_loopback_transfer() {
             off += n;
         }
         recvBye = recvLine();
-        ::close(c);
+        close_socket(c);
     });
 
-    int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    int fd = tcp_socket();
     CHECK(fd >= 0);
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
@@ -516,7 +499,7 @@ static void test_live_msnftp_loopback_transfer() {
                 rx.erase(0, pos + 2);
                 return line;
             }
-            ssize_t r = ::recv(fd, tmp, sizeof(tmp), 0);
+            const int r = receive_some(fd, tmp, sizeof(tmp));
             CHECK(r > 0);
             rx.append(tmp, static_cast<size_t>(r));
         }
@@ -542,20 +525,19 @@ static void test_live_msnftp_loopback_transfer() {
             continue;
         }
         uint8_t tmp[1024];
-        ssize_t r = ::recv(fd, tmp, sizeof(tmp), 0);
+        const int r = receive_some(fd, tmp, sizeof(tmp));
         CHECK(r > 0);
         binBuf.insert(binBuf.end(), tmp, tmp + r);
     }
 
     CHECK(send_str(fd, format_bye(kByeSuccessCode)));
-    ::close(fd);
+    close_socket(fd);
     senderThread.join();
-    ::close(srv);
+    close_socket(srv);
 
     CHECK(received == originalFile);
     CHECK(recvBye == "BYE 16777989");
 }
-#endif
 
 int main() {
     test_fourcc_parity();
@@ -566,11 +548,9 @@ int main() {
     test_passport_tweener();
     test_bl_object_and_msnftp();
     test_emoticons();
-#ifndef _WIN32
     test_passport_requests();
     test_end_to_end_msnp8_loopback();
     test_live_msnftp_loopback_transfer();
-#endif
     std::cout << "All MSN Messenger 5.0 unit + live MSNP8/MSNFTP loopback TCP tests passed.\n";
     return 0;
 }
