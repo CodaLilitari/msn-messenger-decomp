@@ -180,11 +180,11 @@ The original installation remains the user's own local reference. Keep original 
 
 Checked on 22 December 2026 under Wine 9.0, on a 1280 × 900 screen at 96 DPI with built-in artwork. The server was a private copy of Escargot on the same computer.
 
-- `tools/check_desktop.sh` runs three copies of the client and drives them with window messages. It covers choosing a server, a wrong password, signing in, adding each other, messages in several alphabets, typing notices, alerts, status, display names, three people in one conversation, groups, blocking, a second sign-in elsewhere and carrying on afterwards, somebody who is offline, removing a contact and signing out.
+- `tools/check_desktop.sh` runs three copies of the client and drives them with window messages. It covers choosing a server, a wrong password, a password page with `https`, signing in, adding each other, messages in several alphabets, typing notices, alerts, status, display names, three people in one conversation, groups, blocking, a second sign-in elsewhere and carrying on afterwards, somebody who is offline, removing a contact and signing out.
 - Real key presses and mouse clicks, sent through the X server: the Sign In button, typing the password and Enter, Alt+T and A for a new contact, letters with accents and Cyrillic, Shift+Enter, Enter, Alt+S, Tab from the editor to Send, a double-click on a contact and the right-click menu.
 - Dialogs, menus and conversations were looked at in pictures and compared with the original's resources, not with a running original.
 
-Not checked: native Windows, high DPI, HTTPS password pages, the public Escargot service, and an original client on the other side.
+The script also passed [on Windows](#50-on-a-server-and-all-five-clients). Not checked: high DPI, the public Escargot service, and an original client on the other side.
 
 ### Sign-in checks
 
@@ -216,6 +216,27 @@ Build the optional Win32 target `test_art_setup` and run `test_art_setup.exe` on
 
 ## Windows regression results
 
+### 5.0 on a server, and all five clients
+
+Checked on 22 December 2026 with built-in artwork and a private copy of Escargot.
+
+| | Windows 11 Pro, build 26300 | Windows Server 2025 at GitHub |
+| --- | --- | --- |
+| Desktop | Hidden, 1280 × 720, 96 DPI | The visible one |
+| The client library, offline and on the server | Passed | Passed |
+| `test_art_setup`, `test_sign_in`, `test_notifications` | Passed | Passed |
+| `live_desktop`, the whole session [described above](#50-on-a-server) | Passed three times | Passed, now with every change |
+| A password page with `https` and a certificate that nobody vouches for | Refused. The server saw no password | Refused |
+| The same page when the computer trusts the certificate | Not run, because it would change the computer's list of trusted certificates | Signed in |
+
+Pictures of the session and of all five clients on Windows 11 showed one mistake, now corrected: the handle of the magnifying glass in the right-hand pane of 5.0 could not be seen.
+
+**Still open:** a visible screen with high DPI, a person with mouse and keyboard, and running originals beside them. The programs do not announce support for high DPI, so Windows draws them at 96 DPI and enlarges the picture.
+
+To repeat all of it, run `tools/check_desktop.sh` in Git Bash. It opens many windows and changes the settings of MSN Messenger, so it starts only with `CI=true`. Use a virtual machine for that.
+
+### Earlier tests without a server
+
 The MinGW-w64 x86 tests passed on isolated desktops in Windows 11 Pro build 26300 and Wine 10. Windows reported 96 logical DPI. Run the optional `test_art_setup` target's executable there to check the per-user dialog with simulated files. On Windows the original test binary returned error 740 before launch. Its new MinGW manifest requests the caller's existing privileges (`asInvoker`), and the test passed without elevation.
 
 **MSN Messenger and Windows Live Messenger**
@@ -226,4 +247,4 @@ Build the optional `test_sign_in` target. Run `test_sign_in.exe` next to the fiv
 
 Both `test_sign_in.exe` and `test_notifications.exe` passed on Windows 11 with all five rebuilt clients. The notification fixture checked work-area placement, the no-activation style, closing, keyboard access to settings, alert suppression, preservation of drafts and the 2009 places dialog. Timing and the visual match still need comparison.
 
-These checks drive controls with window messages. The gallery still shows Wine. A native visual comparison, physical keyboard and mouse tests, the system file picker and high DPI remain open.
+These checks drive controls with window messages. The gallery still shows Wine.

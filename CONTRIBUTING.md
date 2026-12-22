@@ -30,7 +30,7 @@ tools/check_live_server.sh build-host      # The library on a private Escargot s
 tools/check_desktop.sh build-win32         # The desktops under Wine, offline and on that server
 ```
 
-GitHub repeats all of this and adds a build with memory checks. The two scripts download Escargot into `build/` on their first run. It is licensed for non-commercial use and is not part of this project. They need Python 3 with `venv`, `git` and `curl`, and the second one also needs 32-bit Wine and Xvfb.
+GitHub repeats all of this, adds a build with memory checks, and runs the last script on Windows itself, too. The two scripts download Escargot into `build/` on their first run. It is licensed for non-commercial use and is not part of this project. They need Python 3 with `venv`, `git` and `curl`. The second one also needs `openssl` and, on Linux, 32-bit Wine and Xvfb.
 
 - **Code that reads data from a server or another person** belongs in `tests/fuzz_msn.cpp`, too. The first lines of that file say how to run it.
 - **Checks in tests** use `CHECK` from `tests/check.h`. `assert()` disappears from optimized builds, together with the call inside it.

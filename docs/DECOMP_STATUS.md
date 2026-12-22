@@ -24,7 +24,7 @@ A placeholder has the original's export table, so that a program finds the entry
 | --- | --- | --- | --- |
 | Reading commands (`msnp8_parser.cpp`) | all | Works. Broken and oversized commands end the connection | Unit tests, fuzzer |
 | A whole session (`live_client.cpp`) | 5.0 (`MSNP8`) | Works: sign-in, list, groups, blocking, status, name, conversations | Real server |
-| Passport 1.4 sign-in (`passport_twn.cpp`, `passport_http.cpp`) | 5.0 to 7.5 | Works. HTTPS on Windows only | Real server over plain HTTP. **HTTPS has not been tested** |
+| Passport 1.4 sign-in (`passport_twn.cpp`, `passport_http.cpp`) | 5.0 to 7.5 | Works. HTTPS on Windows only | Real server, over plain HTTP and over HTTPS. When the certificate cannot be trusted, nothing is sent |
 | Challenge answers (`msnp_chl.cpp`) | all | Work for both kinds of answer | Unit tests only. The Escargot version used here sends 5.0 clients no challenge |
 | Contact list (`bl_object.cpp`) | 5.0 | Follows every list command | Unit tests, real server |
 | Text messages (`message_text.cpp`) | all | Font, color, style, typing notices, any alphabet | Unit tests, fuzzer, real server |

@@ -17,15 +17,16 @@ Last updated 22 December 2026 by Red (Claude). Branch `red/live-sign-in`, not me
 | --- | --- |
 | Host tests, plain and with address and undefined-behavior checks | Passed |
 | `check_live_server.sh`, 8 runs with the address checks | Passed |
-| `check_desktop.sh` under Wine 9.0 | Passed |
+| `check_desktop.sh` under Wine 9.0 and on Windows Server 2025 | Passed. GitHub runs both on every change |
+| The same tests on Windows 11, build 26300, on a hidden desktop at 96 DPI | Passed. [Details](docs/GUI.md#50-on-a-server-and-all-five-clients) |
 | Real key presses and mouse clicks in the 5.0 desktop | Worked |
 | Fuzzer, 6.4 million inputs | No crashes |
 | `verify_reference.py`, `check_export_parity.py` | 6 of 6 archives, 28 of 28 exports |
-| **Native Windows, HTTPS passwords, the public Escargot service** | **Not tested** |
+| **The public Escargot service, a visible screen with high DPI** | **Not tested** |
 
 ## Do next
 
-1. **Try 5.0 on Windows against a server with an `https` Passport address.** Nothing here has exercised that path. Then look at fonts and high DPI.
+1. **Sign in to the public [Escargot](https://escargot.chat/) service** with an account of your own. The client has met a private copy of that server only, and the copy sent it no challenge. Then look at it on a screen with high DPI.
 2. **File transfer in 5.0.** `msnftp.cpp` has the invitation and the data blocks. Missing are the connection between the two computers, a question before accepting, and a safe folder. The sender chooses the file name, so never use it as a path.
 3. **The Privacy page and the setting for people on no list** (`BLP`, `GTC`). `CBLObject` already keeps both values.
 4. **Emoticon pictures and links in the transcript.** The picker's artwork code can supply the pictures.
@@ -38,6 +39,7 @@ Last updated 22 December 2026 by Red (Claude). Branch `red/live-sign-in`, not me
 - A posted message can get lost while a dialog closes. That froze the contact list in about one of four runs before the timer was added. Keep the timer.
 - Declare the `LiveClient` last in whatever owns it, so that its thread ends before the things it reports to.
 - `docs/PROTOCOLS.md`, section 8, lists what surprised us about Escargot. The live checks wait half a second before somebody signs out for that reason.
-- The live checks use plain `http` for the password, because the private server has no certificate.
+- Most live checks use plain `http` for the password. With `MSN_HTTPS=1`, `with_msn_server.sh` makes a certificate for the run. A private Wine profile and GitHub's Windows machines learn to trust it for the test, nobody else's computer does.
+- Windows differs from Wine where tests touch it. The only button of its notices has the number of Cancel, and another program cannot read a password field.
 - Wine 9 closes its desktop a second after the last window. A program that starts just then may hang. That is why `check_desktop.sh` keeps an invisible window open.
 - Coda's notes about the windows match the documents here. No notes from Vespera about this repository were found. If they exist, link them here.

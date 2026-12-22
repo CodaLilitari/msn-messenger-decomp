@@ -77,11 +77,11 @@ Outside Windows the command-line client can check passwords over plain http only
 | --- | --- |
 | `ctest --test-dir build-host` | Commands, challenge answers, messages, pictures and lists, against small stand-in servers |
 | `tools/check_live_server.sh build-host` | Three clients on a private copy of the Escargot server |
-| `tools/check_desktop.sh build-win32` | All five desktops offline under Wine, and three 5.0 desktops on that server. Build the `desktop_tests` target first |
+| `tools/check_desktop.sh build-win32` | Under Wine: all five desktops offline, three 5.0 desktops on that server, and a password page with `https`. Build the `desktop_tests` target first |
 | `python3 tools/verify_reference.py` | Your copies of the original installers are unmodified |
 | `python3 tools/check_export_parity.py` | All 28 exports of the five libraries match the originals |
 
-GitHub runs the first three on every change. The last two need [your own original installers](docs/REVERSE_ENGINEERING.md#unpacking-the-originals).
+GitHub runs the first three on every change, and the third one also on Windows itself. The last two need [your own original installers](docs/REVERSE_ENGINEERING.md#unpacking-the-originals).
 
 ## Clean-room rules
 

@@ -1,6 +1,6 @@
 # Messenger desktop parity checklist
 
-[Windows regression results](GUI.md#windows-regression-results) cover the per-user artwork dialog and selected MSN Messenger and Windows Live Messenger controls on an isolated Windows 11 desktop. The screenshots use Wine 10. Native rendering and high DPI still require comparison.
+[Windows regression results](GUI.md#windows-regression-results) cover the artwork dialog, the offline windows of all five clients, and 5.0 on a server, on Windows 11 and Windows Server 2025. The screenshots use Wine 9 and 10. High DPI and the comparison with running originals are still open.
 
 Check a box only for the behavior named on its line. A checked item records a working reconstruction in the offline previews, unless it says "on a server". Historical pixel and service parity remain open. See [screenshots, period references and test conditions](GUI.md).
 
