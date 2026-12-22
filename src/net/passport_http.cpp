@@ -51,6 +51,8 @@ std::string problem_text(DWORD error, const std::string &host) {
         case ERROR_WINHTTP_TIMEOUT: return "The Passport server " + host + " did not answer in time.";
         case ERROR_WINHTTP_SECURE_FAILURE:
             return "The certificate of the Passport server " + host + " could not be trusted, so nothing was sent.";
+        case ERROR_WINHTTP_SECURE_CHANNEL_ERROR: // Wine reports untrusted certificates like this, too.
+            return "A secure connection to the Passport server " + host + " was not possible, so nothing was sent.";
         default: return "The Passport server " + host + " could not be reached.";
     }
 }
