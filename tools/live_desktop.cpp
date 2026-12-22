@@ -474,17 +474,33 @@ void Everything() {
     std::puts("signing out and closing");
 }
 
-// Only a private Wine profile learns to trust the certificate made for this test. Windows would have to ask its user.
-bool Trust(const char *file) {
-    if (!file || !GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version")) return false;
-    std::ifstream in(file, std::ios::binary);
-    const std::string der(std::istreambuf_iterator<char>(in), {});
-    HCERTSTORE store = CertOpenSystemStoreA(0, "ROOT");
-    const bool added = CertAddEncodedCertificateToStore(store, X509_ASN_ENCODING, reinterpret_cast<const BYTE *>(der.data()),
-                                                        static_cast<DWORD>(der.size()), CERT_STORE_ADD_REPLACE_EXISTING, nullptr);
-    CertCloseStore(store, 0);
-    return added;
-}
+// Lets the clients trust the certificate made for this test, until the end of it. Only a private Wine profile or one of
+// GitHub's build machines does that. Nobody else's list of trusted certificates is touched.
+struct Trust {
+    const bool wine = GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version") != nullptr;
+    const bool allowed = wine || std::getenv("GITHUB_ACTIONS");
+    HCERTSTORE store = nullptr;
+    PCCERT_CONTEXT certificate = nullptr;
+
+    explicit Trust(const char *file) {
+        if (!file || !allowed) return;
+        std::ifstream in(file, std::ios::binary);
+        const std::string der(std::istreambuf_iterator<char>(in), {});
+        // For a new entry in the list of one user, Windows shows a question. The list of the machine takes it at once.
+        const DWORD list = wine ? CERT_SYSTEM_STORE_CURRENT_USER : CERT_SYSTEM_STORE_LOCAL_MACHINE;
+        store = CertOpenStore(CERT_STORE_PROV_SYSTEM_W, 0, 0, list, L"ROOT");
+        if (!store) return;
+        CertAddEncodedCertificateToStore(store, X509_ASN_ENCODING, reinterpret_cast<const BYTE *>(der.data()),
+                                         static_cast<DWORD>(der.size()), CERT_STORE_ADD_REPLACE_EXISTING, &certificate);
+        CertControlStore(store, 0, CERT_STORE_CTRL_COMMIT, nullptr); // Wine writes it down only now.
+    }
+    ~Trust() {
+        if (certificate) CertDeleteCertificateFromStore(certificate);
+        if (store) CertCloseStore(store, 0);
+    }
+    Trust(const Trust &) = delete;
+    Trust &operator=(const Trust &) = delete;
+};
 
 // A password page with https. At first nobody vouches for it, so the password must stay here.
 void Encrypted() {
@@ -500,7 +516,12 @@ void Encrypted() {
         CHECK(Await([&] { return Shown(ann.frame(), PanelButton); }));
     }
     std::puts("a password page with an unknown certificate is refused");
-    if (!Trust(std::getenv("MSN_TRUST"))) return;
+    const Trust trust(std::getenv("MSN_TRUST"));
+    if (!trust.allowed) {
+        std::puts("SKIP signing in over https: this computer keeps its list of trusted certificates");
+        return;
+    }
+    NEED(trust.certificate);
     Desk ann(names[0]); // Wine reads the list of trusted certificates once in each program.
     NEED(ann.start(ann.live() + " --signon") && ann.sign_in(password) && ann.ready());
     std::puts("signing in over https");
