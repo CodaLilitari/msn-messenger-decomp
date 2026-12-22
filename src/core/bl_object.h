@@ -31,6 +31,9 @@ struct CGroup {
     std::string name;
 };
 
+// Sign-in names are e-mail addresses, compared without regard to case.
+std::string fold_address(const std::string &address);
+
 // Reconstructed from msnmsgr.exe 5.0.0540 RTTI (`CBLObject` / `CBuddyList` / `CGroups`)
 class CBLObject {
 public:
@@ -38,16 +41,20 @@ public:
     std::string gtcSetting = "A"; // A=Alert, N=No alert
     std::string blpSetting = "AL"; // AL=Allow all except BL, BL=Block all except AL
 
-    // Apply incoming MSNP8 commands (SYN, GTC, BLP, LSG, LST, ILN, NLN, FLN, ADD, REM, REA)
+    // Apply incoming MSNP8 commands: SYN, GTC, BLP, LSG, LST, ILN, NLN, FLN, ADD, REM, REA, ADG, REG and
+    // RMG, whether they are part of the list, a reply to a change or a notice. False for anything else.
     bool apply_command(const msn::msnp8::MsnpCommand &cmd);
 
     const CBuddy *find_buddy(const std::string &passport) const;
     std::vector<CBuddy> forward_list_online() const;
     std::vector<CBuddy> forward_list_offline() const;
+    const std::map<std::string, CBuddy> &buddies() const { return buddies_; } // By folded address
     const std::map<int, CGroup> &groups() const { return groups_; }
     size_t buddy_count() const { return buddies_.size(); }
 
 private:
+    CBuddy &entry(const std::string &passport);
+
     std::map<std::string, CBuddy> buddies_;
     std::map<int, CGroup> groups_;
 };

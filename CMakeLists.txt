@@ -12,14 +12,15 @@ set(MSN_CORE_SOURCES
     src/net/msnslp_p2p.cpp
     src/net/msnp_modern.cpp
     src/net/passport_twn.cpp
+    src/net/passport_http.cpp
     src/net/msnftp.cpp
+    src/net/tcp_stream.cpp
     src/net/mns_session.cpp
+    src/net/message_text.cpp
+    src/net/live_client.cpp
     src/core/bl_object.cpp
     src/core/emoticons.cpp
 )
-if(WIN32)
-    list(APPEND MSN_CORE_SOURCES src/net/win32_passport_http.cpp)
-endif()
 
 add_library(msn_msnp8 STATIC ${MSN_CORE_SOURCES})
 target_include_directories(msn_msnp8 PUBLIC
@@ -27,6 +28,8 @@ target_include_directories(msn_msnp8 PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/net
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core
 )
+find_package(Threads REQUIRED)
+target_link_libraries(msn_msnp8 PUBLIC Threads::Threads)
 if(WIN32)
     target_link_libraries(msn_msnp8 PUBLIC ws2_32 winhttp)
 endif()
@@ -101,19 +104,22 @@ if(WIN32)
     endforeach()
 else()
     enable_testing()
-    find_package(Threads REQUIRED)
 
     # Portable MSNP8 CLI client for Escargot / LAN servers
     add_executable(msn5_cli src/cli/msn5_cli.cpp)
     target_link_libraries(msn5_cli PRIVATE msn_msnp8)
 
     add_executable(test_msnp8 tests/test_msnp8.cpp)
-    target_link_libraries(test_msnp8 PRIVATE msn_msnp8 Threads::Threads)
+    target_link_libraries(test_msnp8 PRIVATE msn_msnp8)
     add_test(NAME test_msnp8 COMMAND test_msnp8)
 
     add_executable(test_msnp_eras tests/test_msnp_eras.cpp)
-    target_link_libraries(test_msnp_eras PRIVATE msn_msnp8 Threads::Threads)
+    target_link_libraries(test_msnp_eras PRIVATE msn_msnp8)
     add_test(NAME test_msnp_eras COMMAND test_msnp_eras)
+
+    # Needs a server. tools/check_live_server.sh starts a private one and runs this.
+    add_executable(test_live_server tests/test_live_server.cpp)
+    target_link_libraries(test_live_server PRIVATE msn_msnp8)
 endif()
 
 # Optional interactive regression fixture. No original media required.
