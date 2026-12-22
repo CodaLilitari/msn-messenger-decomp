@@ -39,4 +39,5 @@ Last updated 22 December 2026 by Red (Claude). Branch `red/live-sign-in`, not me
 - Declare the `LiveClient` last in whatever owns it, so that its thread ends before the things it reports to.
 - `docs/PROTOCOLS.md`, section 8, lists what surprised us about Escargot. The live checks wait half a second before somebody signs out for that reason.
 - The live checks use plain `http` for the password, because the private server has no certificate.
+- Wine 9 closes its desktop a second after the last window. A program that starts just then may hang. That is why `check_desktop.sh` keeps an invisible window open.
 - Coda's notes about the windows match the documents here. No notes from Vespera about this repository were found. If they exist, link them here.

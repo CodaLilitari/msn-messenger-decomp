@@ -39,6 +39,8 @@ trap finish EXIT
 # No window manager runs here. Without this setting Wine waits two seconds for one at every dialog.
 in_wine wine reg add 'HKCU\Software\Wine\X11 Driver' /v Managed /d N /f > /dev/null
 cd "$build"
+# Wine closes its desktop a second after the last window, and a program that starts just then may hang.
+in_wine wine live_desktop.exe --hold &
 for name in test_art_setup test_sign_in test_notifications; do
     timeout 180 bash -c 'in_wine wine "$0"' "$name.exe"
 done

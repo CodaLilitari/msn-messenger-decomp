@@ -471,7 +471,13 @@ void Everything() {
 
 } // namespace
 
-int main() {
+int main(int argc, char **argv) {
+    if (argc > 1 && std::string(argv[1]) == "--hold") { // An invisible window, for tools/check_desktop.sh
+        MSG msg;
+        const HWND window = CreateWindowA("STATIC", "", 0, 0, 0, 0, 0, nullptr, nullptr, nullptr, nullptr);
+        while (window && GetMessageA(&msg, nullptr, 0, 0) > 0) DispatchMessageA(&msg);
+        return 0;
+    }
     auto setting = [](const char *name) {
         const char *value = std::getenv(name);
         return std::string(value ? value : "");
