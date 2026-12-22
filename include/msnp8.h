@@ -102,6 +102,9 @@ struct MimeMessage {
     std::string body;
 };
 
+// Digits only, up to 4294967295. Signs, blanks and larger values are refused, and `out` is left alone.
+bool read_number(const std::string &text, uint32_t &out);
+
 struct Endpoint {
     std::string host = kDefaultHost;
     uint16_t port = kDefaultPort;

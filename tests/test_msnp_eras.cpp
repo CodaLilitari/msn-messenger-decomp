@@ -356,7 +356,76 @@ void test_modern_msnp12_15_18_codecs_and_tcp() {
 
 } // namespace
 
+// Data from another person's client can say anything.
+static void test_hostile_input() {
+    using namespace msn::p2p;
+    P2PPacket good{};
+    good.header.totalSize = 8;
+    good.payload = {1, 2, 3, 4};
+    good.footerAppId = 1;
+    auto wire = encode_p2p_packet(good);
+    P2PPacket out{};
+    CHECK(decode_p2p_packet(wire.data(), wire.size(), out) && out.payload == good.payload);
+    CHECK(!decode_p2p_packet(wire.data(), 51, out) && !decode_p2p_packet(nullptr, 0, out));
+    // Lengths that wrap around when the header size is added to them
+    for (uint32_t length : {5u, 0x7FFFFFFFu, 0xFFFFFFCCu, 0xFFFFFFFFu}) {
+        for (int i = 0; i < 4; ++i) wire[24 + static_cast<size_t>(i)] = static_cast<uint8_t>(length >> (8 * i));
+        CHECK(!decode_p2p_packet(wire.data(), wire.size(), out));
+    }
+
+    auto part = [](uint64_t offset, uint64_t total, std::vector<uint8_t> bytes) {
+        P2PPacket p{};
+        p.header.offset = offset;
+        p.header.totalSize = total;
+        p.payload = std::move(bytes);
+        return p;
+    };
+    P2PReassembler pieces;
+    pieces.feed(part(4, 8, {5, 6, 7, 8}));
+    pieces.feed(part(4, 8, {5, 6, 7, 8})); // The same part twice does not complete the whole
+    CHECK(!pieces.complete());
+    pieces.feed(part(~uint64_t{0} - 1, 8, {9, 9, 9, 9})); // Would land in front of the buffer
+    pieces.feed(part(6, 8, {9, 9, 9}));                   // Would run past its end
+    pieces.feed(part(0, 4, {9, 9, 9, 9}));                // Another total size is another transfer
+    CHECK(!pieces.complete());
+    pieces.feed(part(0, 8, {1, 2, 3, 4}));
+    CHECK(pieces.complete() && pieces.data() == std::vector<uint8_t>({1, 2, 3, 4, 5, 6, 7, 8}));
+    P2PReassembler huge;
+    huge.feed(part(0, ~uint64_t{0}, {1}));
+    huge.feed(part(0, P2PReassembler::kMostBytes + 1, {1}));
+    CHECK(!huge.complete() && huge.data().empty());
+
+    SlpMessage slp{};
+    CHECK(parse_slp_message("INVITE MSNMSGR:a MSNSLP/1.0\r\nCSeq: many\r\nTo: b\r\n\r\n", slp) && slp.cseq == 0 && slp.to == "b");
+    CHECK(parse_slp_message("BYE MSNMSGR:a MSNSLP/1.0\r\nCSeq: 99999999999999999999\r\n\r\n", slp));
+
+    msn::obj::MsnObject object{};
+    auto xml = [](const std::string &size, const std::string &type) {
+        return "<msnobj Creator=\"a@b.c\" Size=\"" + size + "\" Type=\"" + type + "\" Location=\"0\" SHA1D=\"x\"/>";
+    };
+    CHECK(msn::obj::parse_msn_object(xml("12", "3"), object) && object.size == 12);
+    for (const char *bad : {"big", "-1", "99999999999999999999", " 1"}) {
+        CHECK(!msn::obj::parse_msn_object(xml(bad, "3"), object));
+        CHECK(!msn::obj::parse_msn_object(xml("1", bad), object));
+    }
+    // Text inside a value is not another attribute
+    CHECK(msn::obj::parse_msn_object("<msnobj Creator=\"a@b.c\" Size=\"1\" Type=\"3\" Location=\" SHA1D=\" SHA1D=\"x\"/>", object));
+    CHECK(object.location == " SHA1D=" && object.sha1d == "x");
+    // The friendly name is UTF-16. "é😀" takes one and two units.
+    const auto named = msn::obj::create_msn_object("a@b.c", msn::obj::MsnObjectType::DisplayPicture, "0", {1}, "\xC3\xA9\xF0\x9F\x98\x80");
+    std::vector<uint8_t> units;
+    CHECK(msn::obj::base64_decode(named.friendly, units));
+    CHECK(units == std::vector<uint8_t>({0xE9, 0x00, 0x3D, 0xD8, 0x00, 0xDE, 0x00, 0x00}));
+
+    // A tag is its whole name. <MD> is not <M>, and <Name> is not <N>.
+    std::vector<msn::modern::OfflineMessage> mail;
+    CHECK(msn::modern::parse_oim_maildata_xml("<MD><E>none</E><M a=\"1\"><Name>x</Name><N>Ann &amp; &apos;Co&apos; &#x263A;&#33;</N><E>a@b.c</E></M><M/>"
+                                              "<M><E>d@e.f</E></M></MD>", mail));
+    CHECK(mail.size() == 2 && mail[0].friendlyName == "Ann & 'Co' \xE2\x98\xBA!" && mail[0].fromEmail == "a@b.c" && mail[1].fromEmail == "d@e.f");
+}
+
 int main() {
+    test_hostile_input();
     test_era_profiles_and_chl();
     test_sha1_base64_and_msn_object();
     test_live_msnslp_p2p_over_tcp();

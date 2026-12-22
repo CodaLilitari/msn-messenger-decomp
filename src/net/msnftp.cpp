@@ -60,17 +60,19 @@ bool parse_invite_mime(const std::string &mimePayload, FileTransferInvite &out) 
     if (auto it = inner.headers.find("Invitation-Command"); it != inner.headers.end())
         out.command = it->second;
     if (auto it = inner.headers.find("Invitation-Cookie"); it != inner.headers.end())
-        out.cookie = static_cast<uint32_t>(std::strtoul(it->second.c_str(), nullptr, 10));
+        msn::msnp8::read_number(it->second, out.cookie);
     if (auto it = inner.headers.find("Application-File"); it != inner.headers.end())
         out.filename = it->second;
     if (auto it = inner.headers.find("Application-FileSize"); it != inner.headers.end())
         out.fileSize = std::strtoull(it->second.c_str(), nullptr, 10);
     if (auto it = inner.headers.find("IP-Address"); it != inner.headers.end())
         out.ipAddress = it->second;
-    if (auto it = inner.headers.find("Port"); it != inner.headers.end())
-        out.port = static_cast<uint16_t>(std::strtoul(it->second.c_str(), nullptr, 10));
+    if (auto it = inner.headers.find("Port"); it != inner.headers.end()) {
+        uint32_t port = 0;
+        if (msn::msnp8::read_number(it->second, port) && port <= 65535) out.port = static_cast<uint16_t>(port);
+    }
     if (auto it = inner.headers.find("AuthCookie"); it != inner.headers.end())
-        out.authCookie = static_cast<uint32_t>(std::strtoul(it->second.c_str(), nullptr, 10));
+        msn::msnp8::read_number(it->second, out.authCookie);
     return !out.command.empty();
 }
 

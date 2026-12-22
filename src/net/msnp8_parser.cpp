@@ -26,13 +26,6 @@ bool has_payload(uint32_t fourcc, size_t paramCount) {
     return fourcc == cmd::kIPG && paramCount >= 1;
 }
 
-// Digits only. strtoul would also accept a sign or leading blanks, and wrap a huge value.
-bool read_length(const std::string &text, size_t &out) {
-    if (text.empty() || text.size() > 9 || text.find_first_not_of("0123456789") != std::string::npos) return false;
-    out = std::strtoul(text.c_str(), nullptr, 10);
-    return true;
-}
-
 uint32_t verb_to_fourcc(const std::string &verb) {
     char c0 = verb.size() > 0 ? verb[0] : ' ';
     char c1 = verb.size() > 1 ? verb[1] : ' ';
@@ -42,6 +35,14 @@ uint32_t verb_to_fourcc(const std::string &verb) {
 }
 
 } // namespace
+
+bool read_number(const std::string &text, uint32_t &out) {
+    if (text.empty() || text.size() > 10 || text.find_first_not_of("0123456789") != std::string::npos) return false;
+    const unsigned long long value = std::strtoull(text.c_str(), nullptr, 10);
+    if (value > UINT32_MAX) return false;
+    out = static_cast<uint32_t>(value);
+    return true;
+}
 
 bool parse_endpoint(const std::string &spec, Endpoint &out, uint16_t defaultPort) {
     if (spec.empty()) return false;
@@ -63,8 +64,8 @@ bool parse_endpoint(const std::string &spec, Endpoint &out, uint16_t defaultPort
     } else {
         where.host = spec.substr(0, colon);
     }
-    size_t port = 0;
-    if (where.host.empty() || !read_length(spec.substr(colon + 1), port) || port == 0 || port > 65535) return false;
+    uint32_t port = 0;
+    if (where.host.empty() || !read_number(spec.substr(colon + 1), port) || port == 0 || port > 65535) return false;
     where.port = static_cast<uint16_t>(port);
     out = where;
     return true;
@@ -89,8 +90,8 @@ ReadResult read_command(const std::string &stream, MsnpCommand &out, size_t &con
         // The last word is the payload length. An answer such as "ADL 5 OK" has no payload.
         const std::string &last = command.params.back();
         const bool number = last.find_first_not_of("0123456789") == std::string::npos;
-        size_t length = 0;
-        if (number && (!read_length(last, length) || length > kMaxPayload)) return ReadResult::Invalid;
+        uint32_t length = 0;
+        if (number && (!read_number(last, length) || length > kMaxPayload)) return ReadResult::Invalid;
         if (stream.size() - used < length) return ReadResult::Incomplete;
         command.payload = stream.substr(used, length);
         used += length;
@@ -180,12 +181,8 @@ bool parse_mime_payload(const std::string &payload, MimeMessage &out) {
         std::string line = payload.substr(pos, next - pos);
         size_t colon = line.find(':');
         if (colon != std::string::npos) {
-            std::string key = line.substr(0, colon);
-            std::string val = line.substr(colon + 1);
-            while (!val.empty() && (val.front() == ' ' || val.front() == '\t')) {
-                val.erase(val.begin());
-            }
-            msg.headers[key] = val;
+            const size_t from = line.find_first_not_of(" \t", colon + 1);
+            msg.headers[line.substr(0, colon)] = from == std::string::npos ? "" : line.substr(from);
         }
         pos = next + 2;
     }

@@ -3,6 +3,7 @@
 // Mirrors retail RTTI classes: CP2PEUFBase, IMsgrIMSessionP2P, CSWBNet::SBP2PData.
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -92,17 +93,23 @@ std::vector<P2PPacket> chunk_p2p_data(uint32_t sessionId,
                                       const std::vector<uint8_t> &data,
                                       size_t maxChunk = 1202);
 
-// Reassemble chunked P2P packets in order or out of order
+// Puts the parts of one transfer together, in any order. Parts that do not fit the transfer are ignored, and
+// a part that arrives twice counts once.
 class P2PReassembler {
 public:
+    // Everything is held in memory, and the sender names the size, so there is a limit. Pictures and winks are
+    // far smaller. A file of any size should be written to disk instead.
+    static constexpr size_t kMostBytes = 16 * 1024 * 1024;
     void feed(const P2PPacket &pkt);
-    bool complete() const { return totalSize_ > 0 && receivedBytes_ >= totalSize_; }
+    bool complete() const {
+        return parts_.size() == 1 && parts_.begin()->first == 0 && parts_.begin()->second == totalSize_;
+    }
     const std::vector<uint8_t> &data() const { return buffer_; }
     uint64_t total_size() const { return totalSize_; }
 
 private:
     uint64_t totalSize_ = 0;
-    uint64_t receivedBytes_ = 0;
+    std::map<uint64_t, uint64_t> parts_; // First byte and end of every stretch that has arrived
     std::vector<uint8_t> buffer_;
 };
 

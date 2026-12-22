@@ -120,6 +120,18 @@ else()
     # Needs a server. tools/check_live_server.sh starts a private one and runs this.
     add_executable(test_live_server tests/test_live_server.cpp)
     target_link_libraries(test_live_server PRIVATE msn_msnp8)
+
+    # Arbitrary bytes for everything that reads network data. See tests/fuzz_msn.cpp.
+    option(OPENMSN_FUZZ "Build the libFuzzer target (Clang only)" OFF)
+    if(OPENMSN_FUZZ)
+        # The other programs link the same library, so they need the checkers too.
+        target_compile_options(msn_msnp8 PRIVATE -fsanitize=fuzzer-no-link,address,undefined)
+        target_link_options(msn_msnp8 PUBLIC -fsanitize=fuzzer-no-link,address,undefined)
+        add_executable(fuzz_msn tests/fuzz_msn.cpp)
+        target_link_libraries(fuzz_msn PRIVATE msn_msnp8)
+        target_compile_options(fuzz_msn PRIVATE -fsanitize=fuzzer,address,undefined)
+        target_link_options(fuzz_msn PRIVATE -fsanitize=fuzzer,address,undefined)
+    endif()
 endif()
 
 # Optional interactive regression fixture. No original media required.

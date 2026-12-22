@@ -1,6 +1,8 @@
 #include "msn_object.h"
 
-#include <cstring>
+#include <map>
+
+#include "message_text.h"
 
 namespace msn::obj {
 
@@ -10,14 +12,43 @@ inline uint32_t rol32(uint32_t x, uint32_t n) {
     return (x << n) | (x >> (32 - n));
 }
 
-std::string extract_attr(const std::string &xml, const std::string &key) {
-    std::string needle = key + "=\"";
-    size_t p = xml.find(needle);
-    if (p == std::string::npos) return {};
-    p += needle.size();
-    size_t end = xml.find('"', p);
-    if (end == std::string::npos) return {};
-    return xml.substr(p, end - p);
+// The attributes after a tag's name, read in order so that text inside a value cannot pass for an attribute
+std::map<std::string, std::string> read_attributes(const std::string &xml, size_t at) {
+    std::map<std::string, std::string> out;
+    for (;;) {
+        at = xml.find_first_not_of(" \t\r\n", at);
+        if (at == std::string::npos || xml[at] == '/' || xml[at] == '>') return out;
+        const size_t open = xml.find("=\"", at);
+        const size_t close = open == std::string::npos ? open : xml.find('"', open + 2);
+        if (close == std::string::npos) return out;
+        out.emplace(xml.substr(at, open - at), xml.substr(open + 2, close - open - 2));
+        at = close + 1;
+    }
+}
+
+// UTF-16LE with a final NUL, the form that the Friendly attribute carries
+std::vector<uint8_t> utf16_bytes(const std::string &utf8) {
+    std::vector<uint8_t> out;
+    auto unit = [&](uint32_t u) {
+        out.push_back(static_cast<uint8_t>(u & 0xFF));
+        out.push_back(static_cast<uint8_t>((u >> 8) & 0xFF));
+    };
+    const std::string text = msn::msnp8::clean_utf8(utf8); // Only complete, valid sequences from here on
+    for (size_t i = 0; i < text.size();) {
+        const auto c = static_cast<unsigned char>(text[i]);
+        const size_t length = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+        uint32_t code = length == 1 ? c : c & (0xFFu >> (length + 1));
+        for (size_t k = 1; k < length; ++k) code = (code << 6) | (static_cast<unsigned char>(text[i + k]) & 0x3Fu);
+        i += length;
+        if (code < 0x10000) {
+            unit(code);
+        } else {
+            unit(0xD800 + ((code - 0x10000) >> 10));
+            unit(0xDC00 + ((code - 0x10000) & 0x3FF));
+        }
+    }
+    unit(0);
+    return out;
 }
 
 std::string compute_sha1c(const MsnObject &o) {
@@ -111,11 +142,12 @@ std::string base64_encode(const std::string &s) {
 
 bool base64_decode(const std::string &b64, std::vector<uint8_t> &out) {
     out.clear();
-    int val = 0, valb = -8;
+    uint32_t val = 0; // The finished bits leave at the top
+    int valb = -8;
     for (unsigned char c : b64) {
         if (c == '=') break;
         if (c == ' ' || c == '\r' || c == '\n' || c == '\t') continue;
-        int d = -1;
+        uint32_t d = 0;
         if (c >= 'A' && c <= 'Z') d = c - 'A';
         else if (c >= 'a' && c <= 'z') d = c - 'a' + 26;
         else if (c >= '0' && c <= '9') d = c - '0' + 52;
@@ -143,14 +175,7 @@ MsnObject create_msn_object(const std::string &creator,
     obj.type = type;
     obj.location = location;
 
-    // Friendly is Base64-encoded UTF-16LE NUL-terminated string
-    std::vector<uint8_t> utf16;
-    for (unsigned char ch : friendlyUtf8) {
-        utf16.push_back(ch);
-        utf16.push_back(0x00);
-    }
-    utf16.push_back(0x00);
-    utf16.push_back(0x00);
+    const auto utf16 = utf16_bytes(friendlyUtf8);
     obj.friendly = base64_encode(utf16.data(), utf16.size());
 
     auto d = sha1_digest(payloadBytes.data(), payloadBytes.size());
@@ -170,17 +195,20 @@ std::string serialize_msn_object(const MsnObject &obj) {
 }
 
 bool parse_msn_object(const std::string &xml, MsnObject &out) {
-    if (xml.find("<msnobj") == std::string::npos) return false;
-    out.creator = extract_attr(xml, "Creator");
-    std::string sz = extract_attr(xml, "Size");
-    std::string tp = extract_attr(xml, "Type");
-    out.location = extract_attr(xml, "Location");
-    out.friendly = extract_attr(xml, "Friendly");
-    out.sha1d = extract_attr(xml, "SHA1D");
-    out.sha1c = extract_attr(xml, "SHA1C");
-    if (out.creator.empty() || sz.empty() || tp.empty() || out.sha1d.empty()) return false;
-    out.size = static_cast<uint32_t>(std::stoul(sz));
-    out.type = static_cast<MsnObjectType>(std::stoul(tp));
+    const std::string tag = "<msnobj ";
+    const size_t start = xml.find(tag);
+    if (start == std::string::npos) return false;
+    auto attributes = read_attributes(xml, start + tag.size());
+    out = MsnObject{};
+    out.creator = attributes["Creator"];
+    out.location = attributes["Location"];
+    out.friendly = attributes["Friendly"];
+    out.sha1d = attributes["SHA1D"];
+    out.sha1c = attributes["SHA1C"];
+    uint32_t type = 0;
+    if (out.creator.empty() || out.sha1d.empty()) return false;
+    if (!msn::msnp8::read_number(attributes["Size"], out.size) || !msn::msnp8::read_number(attributes["Type"], type)) return false;
+    out.type = static_cast<MsnObjectType>(type);
     return true;
 }
 

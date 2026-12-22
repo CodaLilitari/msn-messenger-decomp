@@ -15,9 +15,8 @@ std::vector<int> parse_group_ids(const std::string &csv) {
     std::istringstream iss(csv);
     std::string tok;
     while (std::getline(iss, tok, ',')) {
-        if (!tok.empty()) {
-            out.push_back(std::atoi(tok.c_str()));
-        }
+        uint32_t id = 0;
+        if (msn::msnp8::read_number(tok, id)) out.push_back(static_cast<int>(id));
     }
     return out;
 }
